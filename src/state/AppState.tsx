@@ -1,3 +1,4 @@
+import { V2 } from '@/lib/v2'
 // One shared instance of every piece of app state, so a deposit, a saved profile
 // or a new rate updates every screen at once (Arc Studio's version gave each
 // screen its own copy, which left the invest lock stale until reload).
@@ -174,6 +175,12 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
     prices: prices.prices,
     vndPerUsd: rate,
   }), [profile.profile, wb, vb, cirUsdc6, prices.prices, rate])
+
+  // V2: remember that the fund was full once.
+  const fundMet = balance.fund.met
+  useEffect(() => {
+    if (V2 && fundMet && profile.profile && !profile.profile.fundWasFull) profile.apply([{ op: 'update_profile', fields: { fundWasFull: true } }])
+  }, [fundMet, profile])
 
   const math = useMemo<FundMath>(() => {
     const f = balance.fund

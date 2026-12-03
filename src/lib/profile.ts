@@ -101,7 +101,7 @@ function readDebt(raw: unknown, now: number): Debt | null {
   const type = DEBT_TYPES.includes(o.type as DebtType) ? o.type as DebtType : 'unknown'
   return {
     id: str(o.id) ?? newId('d'), name: str(o.name) ?? 'Debt', type, balance, currency: cur(o.currency),
-    ratePct: type === 'family_no_interest' ? 0 : num(o.ratePct), monthlyPayment: num(o.monthlyPayment), updatedAt: num(o.updatedAt) ?? now,
+    ratePct: type === 'family_no_interest' ? 0 : num(o.ratePct), ...(o.lowRate === true ? { lowRate: true } : {}), monthlyPayment: num(o.monthlyPayment), updatedAt: num(o.updatedAt) ?? now,
     ...(str(o.lender) ? { lender: str(o.lender) } : {}),
     ...(o.term === 'short' || o.term === 'long' ? { term: o.term } : {}),
     ...(typeof o.required === 'boolean' ? { required: o.required } : {}),
@@ -207,6 +207,10 @@ export function normalizeProfile(raw: Record<string, unknown> | null | undefined
     incomeStable: bool(raw.incomeStable),
     dependents: num(raw.dependents),
     soleEarner: bool(raw.soleEarner),
+    ...(raw.monthsRule === 'v2' ? { monthsRule: 'v2' as const } : {}),
+    ...(num(raw.fundMonths) ? { fundMonths: num(raw.fundMonths)! } : {}),
+    ...(raw.savingsAsked === true ? { savingsAsked: true } : {}),
+    ...(raw.fundWasFull === true ? { fundWasFull: true } : {}),
     holdings: list(raw.holdings, x => readHolding(x, now)),
     debts: list(raw.debts, x => readDebt(x, now)),
     debtsComplete: raw.debtsComplete === true,
@@ -239,7 +243,7 @@ export const hasAnyData = (p: FinancialProfile | null | undefined): boolean =>
 
 // ---- operations (what the agent's tools become) ---------------------------------------------
 
-export type ProfileFields = Partial<Pick<FinancialProfile, 'planningScope' | 'age' | 'ageDeclined' | 'incomeStable' | 'dependents' | 'soleEarner' | 'debtsComplete' | 'nearGoal' | 'noNearGoal' | 'hasWindfalls' | 'windfallsYearly' | 'cryptoDropOk' | 'insured' | 'cryptoSplit'>>
+export type ProfileFields = Partial<Pick<FinancialProfile, 'monthsRule' | 'fundMonths' | 'savingsAsked' | 'fundWasFull' | 'planningScope' | 'age' | 'ageDeclined' | 'incomeStable' | 'dependents' | 'soleEarner' | 'debtsComplete' | 'nearGoal' | 'noNearGoal' | 'hasWindfalls' | 'windfallsYearly' | 'cryptoDropOk' | 'insured' | 'cryptoSplit'>>
 
 /** The holding the user declared for the USDC in THIS (connected) wallet, if there is one. */
 export function appWalletHolding(p: FinancialProfile | null): Holding | undefined {

@@ -50,7 +50,7 @@ export function CashflowCard({ compact = false, full = false }: { compact?: bool
         {bar(living, 'var(--ink)')}
         {row('Debt payments', moneyUsd(cf.debtPayments), 'main')}
         {bar(cf.debtPayments, 'var(--ink)')}
-        {full && balance.debts.lines.slice(0, 3).map(l => row(debtName(l), `${moneyUsd(l.usd)}${l.monthlyUsd !== null ? `, ${moneyUsd(l.monthlyUsd)}/mo` : ''}`, 'sub'))}
+        {full && balance.debts.lines.slice(0, 3).map(l => row(debtName(l), [l.usd ? moneyUsd(l.usd) : '', l.monthlyUsd !== null ? `${moneyUsd(l.monthlyUsd)}/mo` : ''].filter(Boolean).join(', '), 'sub'))}
         {full && balance.debts.lines.length > 3 && row(`+${balance.debts.lines.length - 3} more`, '', 'sub')}
       </div>
         {funds.length > 0 && <>{row('Set aside', moneyUsd(aside), 'main')}{bar(aside, 'var(--accent)')}</>}

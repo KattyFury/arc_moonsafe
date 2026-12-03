@@ -30,6 +30,7 @@ import { dependentEvidence, householdDefault, incomeUpdate, profileAgeAllowed, s
 import { privyUserId } from '../_lib/privyAuth'
 import { addUsage, overBudget, type Meter } from '../_lib/budget'
 import { callModel, DEFAULT_CLAUDE_MODEL, type Keys, type ToolCall } from '../_lib/llm'
+import { handleOnboard, isAnswerStep } from '../_lib/onboard'
 import { DEFAULT_FREE, powerState, takeTurn, type PowerEnv } from '../_lib/quota'
 import { POWER_PER_PURCHASE } from '../../src/lib/power'
 import { recordStats } from '../_lib/stats'
@@ -901,7 +902,9 @@ export async function onRequestPost(context: { request: Request; env: Env }): Pr
 
   let ok = false
   try {
-    const res = await handleChat(context, apiKey, meter, body)
+    // The V2 first chat only reads one answer (functions/_lib/onboard.ts); same quota, budget and block list as a message.
+    const step = (body as { onboard?: unknown }).onboard
+    const res = isAnswerStep(step) ? await handleOnboard(apiKey, meter, step, body.messages ?? []) : await handleChat(context, apiKey, meter, body)
     ok = res.ok
     if (!ok) return res
     // Tell the app how much power is left, so it can show the meter without another request.
@@ -1824,7 +1827,7 @@ async function handleChat(context: { request: Request; env: Env }, apiKey: Keys,
   // 2026-11-06). The months come from the facts; the reply explains them and what would change them, it never takes the user's number.
   const proposedMonths = appEvent ? [] : [...lastTyped.matchAll(/(?<![\d.])(\d{1,2})(?:\s*(?:-|to|or|hay|hoặc)\s*(\d{1,2}))?\s*(?:months?|tháng)(?!\p{L})/giu)].flatMap(m => [Number(m[1]), ...(m[2] ? [Number(m[2])] : [])]) // lang-ok
   const monthsAt = balance.fund.floorMonths
-  const monthsWhy = profile.incomeStable === false && (profile.dependents ?? 0) > 0 ? 'income that changes month to month AND people who rely on it'
+  const monthsWhy = profile.fundMonths ? 'the number of months they picked' : profile.incomeStable === false && (profile.dependents ?? 0) > 0 ? 'income that changes month to month AND people who rely on it'
     : profile.incomeStable === false ? 'income that changes month to month' : (profile.dependents ?? 0) > 0 ? 'people who rely on their income' : 'steady income with nobody relying on it'
   const offMonths = proposedMonths.filter(n => n !== monthsAt && n > 0 && n <= 24)
   // A withdrawal asked about (not only requested) still has to meet what the vault holds; the reply is checked for it below.

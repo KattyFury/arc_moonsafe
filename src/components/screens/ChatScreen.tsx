@@ -1,3 +1,6 @@
+import { AnswerCard, TargetCard } from '@/components/chat/OnboardCard'
+import { interestNote, onboardStep, toOps, QUESTIONS, suggestMonths } from '@/lib/onboard'
+import { V2 } from '@/lib/v2'
 // Screen 6 — chat with the agent. There is no declaration form: what the user tells the
 // agent (income, spending, debts, holdings…) is saved straight to the profile; they can read it
 // in Balance, correct it by telling the agent or with the shortcuts above the message box, or clear it in Menu.
@@ -56,10 +59,12 @@ export function ChatScreen({ onError, onActions, ask = null, onAsked }: { onErro
   // Stored, so a chat remounted mid-signature (wallet switching network) keeps them (real chat 2026-10-27).
   const [extras, setExtras] = useState(readChatExtras)
   useEffect(() => { writeChatExtras(extras) }, [extras])
-  const cards: ChatAction[] = extras.cards.flatMap(c => c.kind === 'record' || c.kind === 'items' || c.kind === 'form' ? [] : [{ ...c, amount: BigInt(c.amount), intervalDays: c.intervalDays ?? 7 }])
+  const cards: ChatAction[] = extras.cards.flatMap(c => c.kind === 'record' || c.kind === 'items' || c.kind === 'form' || c.kind === 'onboard' ? [] : [{ ...c, amount: BigInt(c.amount), intervalDays: c.intervalDays ?? 7 }])
   const records = extras.cards.flatMap(c => c.kind === 'record' ? [c] : [])
   const itemCards = extras.cards.flatMap(c => c.kind === 'items' ? [c] : [])
   const formCards = extras.cards.flatMap(c => c.kind === 'form' ? [c] : [])
+  const onboardCards = extras.cards.flatMap(c => c.kind === 'onboard' ? [c] : [])
+  const step = V2 ? onboardStep(profile.profile) : null
   const handleActions = (actions: AgentAction[], at: number) => {
     const screens = actions.filter(a => a.type === 'open_screen')
     if (screens.length) onActions(screens)
@@ -146,7 +151,7 @@ export function ChatScreen({ onError, onActions, ask = null, onAsked }: { onErro
   const { power, setPower, verifyOwner, buy } = useAiPower()
   const [powerOpen, setPowerOpen] = useState(false)
   const outOfPower = isOutOfPower(power)
-  const { messages, loading, sendMessage, addNote } = useAgent({
+  const { messages, loading, sendMessage, sendAnswer, addNote } = useAgent({
     // The server recomputes every figure and the buy lock from these (src/lib/allocation.ts computeBalance).
     getContext: () => ({
       profile: profile.profile,
@@ -187,12 +192,31 @@ export function ChatScreen({ onError, onActions, ask = null, onAsked }: { onErro
     void sendMessage(signed, true)
   }, [signed, loading, sendMessage])
 
+  const doneNote = 'Thanks, that is all I need. Next: open your vault and add USDC in the **Emergency** tab. Ask me anything along the way.'
+  const confirmAnswer = (card: (typeof onboardCards)[number]) => {
+    const ops = toOps(card.step, card.values)
+    profile.apply(ops)
+    setExtras(x => ({ ...x, cards: x.cards.map(c => c.id === card.id ? { ...c, status: 'done' as const } : c) }))
+    const note = card.step === 'debt' ? interestNote(card.values) : null
+    const next = card.step === 'spending' ? QUESTIONS.debt : card.step === 'debt' ? QUESTIONS.income : card.step === 'income' ? 'Here is your emergency fund target. Check it, or pick another number of months.' : doneNote
+    addNote(note ? `${note}\n\n${next}` : next)
+  }
+  const confirmTarget = (months: number) => {
+    const p = { incomeStable: profile.profile?.incomeStable ?? null, dependents: profile.profile?.dependents ?? null }
+    profile.apply([{ op: 'update_profile', fields: { monthsRule: 'v2', ...(months !== suggestMonths(p) ? { fundMonths: months } : {}) } }])
+    addNote(QUESTIONS.savings)
+  }
   const handleSend = async (preset?: string) => {
     const text = (preset ?? input).trim()
     if (!text || loading || outOfPower) return
     if (preset === undefined) setInput('')
     onError(null)
-    await sendMessage(text)
+    if (step === 'savings' && /^(skip|no|none|nothing|không|ko)\b/i.test(text)) { // lang-ok
+      profile.apply([{ op: 'update_profile', fields: { savingsAsked: true } }])
+      addNote(doneNote)
+    } else if (step && step !== 'target') {
+      await sendAnswer(text, step, (values, at) => setExtras(x => ({ ...x, cards: [...x.cards.map(c => c.kind === 'onboard' && !c.status ? { ...c, status: 'cancelled' as const } : c), { id: Date.now(), at, kind: 'onboard' as const, step, values }].slice(-40) })))
+    } else await sendMessage(text)
     inputRef.current?.focus()
   }
 
@@ -219,10 +243,10 @@ export function ChatScreen({ onError, onActions, ask = null, onAsked }: { onErro
                     : msg.error
                       ? { background: '#FDE8EB', color: 'var(--danger)' }
                       : { background: 'var(--bg)', color: 'var(--ink)' }}>
-                  {renderContent(msg.timestamp === 0 ? (profile.known ? welcomeBack(math.fundOk) : WELCOME.content) : msg.content)}
+                  {renderContent(msg.timestamp === 0 ? (profile.known && !(V2 && (step || messages.some(m => m.role === 'user' && !m.hidden))) ? welcomeBack(math.fundOk) : WELCOME.content) : msg.content)}
                 </div>
               </div>
-              {msg.timestamp === 0 && !profile.known && !messages.some(m => m.role === 'user' && !m.hidden) && (
+              {!V2 && msg.timestamp === 0 && !profile.known && !messages.some(m => m.role === 'user' && !m.hidden) && (
                 <div className="rise-in ml-10 flex flex-wrap gap-2" style={{ animationDelay: '160ms' }}>
                   {STARTS.map(({ label, icon: Icon }) => (
                     <button key={label} onClick={() => { void handleSend(label) }} disabled={loading || outOfPower}
@@ -236,10 +260,13 @@ export function ChatScreen({ onError, onActions, ask = null, onAsked }: { onErro
               {msg.role === 'assistant' && cards.filter(c => c.at === msg.timestamp).map(c => <ActionCard key={c.id} action={c} onFinished={(s, summary) => finishCard(c.id, s, summary)} />)}
               {msg.role === 'assistant' && records.filter(c => c.at === msg.timestamp).map(c => <RecordCard key={c.id} record={c.record} status={c.status} onFinished={(s, summary) => finishCard(c.id, s, summary)} />)}
               {msg.role === 'assistant' && formCards.filter(c => c.at === msg.timestamp).map(c => <IntakeFormCard key={c.id} keys={c.keys} seen={c.seen} values={c.values} planningScope={profile.profile?.planningScope} status={c.status} saved={c.saved} prices={prices.prices} onChange={v => setForm(c.id, v)} onReview={v => reviewForm(c, v)} onSkip={() => skipForm(c)} />)}
+              {msg.role === 'assistant' && onboardCards.filter(c => c.at === msg.timestamp).map(c => <AnswerCard key={c.id} step={c.step} values={c.values} status={c.status} onConfirm={() => confirmAnswer(c)} onEdit={() => { setExtras(x => ({ ...x, cards: x.cards.map(y => y.id === c.id ? { ...y, status: 'cancelled' as const } : y) })); addNote(`No problem, tell me again.\n\n${QUESTIONS[c.step]}`) }} />)}
               {msg.role === 'assistant' && itemCards.filter(c => c.at === msg.timestamp).map(c => <ItemsCard key={c.id} items={c.items} onChange={items => setItems(c.id, items)} onSave={profile.apply} onFinished={summary => finishItems(c, summary)} />)}
               {msg.role === 'assistant' && extras.charts.filter(c => c.at === msg.timestamp).map((c, k) => <GlassCard key={k} className="ml-10 p-4">{c.kind === 'cashflow' ? <CashflowCard compact /> : <AllocationPies compact />}</GlassCard>)}
             </Fragment>
           ))}
+
+          {step === 'target' && !loading && <TargetCard onConfirm={confirmTarget} />}
 
           {loading && (
             <div className="flex gap-2 items-end justify-start">

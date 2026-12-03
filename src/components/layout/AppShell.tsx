@@ -1,3 +1,4 @@
+import { V2 } from '@/lib/v2'
 // The app after login (Figma MoonSafe · Mobile web 393 / Desktop web 1440): tabs on top
 // (desktop: logo + tabs + wallet bar), status line at the bottom. Before a vault exists:
 // 430 column with header + vault setup (screens 4/5).
@@ -64,7 +65,7 @@ export function AppShell({ onLogout }: { onLogout: () => void }) {
   const noWallet = !address && walletsReady && (wallets.length === 0 || syncTimedOut)
 
   // Tabs open step by step (Hieu, 2026-10-29): Balance once the emergency fund is full, Invest once buying is open (fund full, no priority debt).
-  const locked: Partial<Record<NavTab, boolean>> = { balance: !math.fundOk, invest: !math.investUnlocked }
+  const locked: Partial<Record<NavTab, boolean>> = { balance: !V2 && !math.fundOk, invest: !math.investUnlocked }
   const go = (t: NavTab) => { if (locked[t]) return; setError(null); setTab(t) }
   // A tab that locks again (the fund dropped below its floor) sends the user back to the chat.
   useEffect(() => { if (locked[tab]) setTab('chat') }, [tab, locked.balance, locked.invest]) // eslint-disable-line react-hooks/exhaustive-deps

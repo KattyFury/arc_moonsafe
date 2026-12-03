@@ -1,3 +1,4 @@
+import { FundDropped } from '@/components/ui/FundDropped'
 // Screens 7 / 7b — Quỹ dự phòng (Figma: hero 5 col + deposit/withdraw card 7 col on desktop).
 // Withdrawals go to the owner's wallet; below the floor → warning sheet, still allowed.
 
@@ -54,6 +55,7 @@ export function FundScreen({ onOpenChat }: { onOpenChat: () => void }) {
 
   return (
     <Screen>
+      <FundDropped />
       <Grid>
         <Col span={5}>
           {/* Hero balance card: a flat Blue Soft panel (direction 1, 2026-10-30) */}

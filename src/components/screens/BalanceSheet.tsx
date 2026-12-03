@@ -1,3 +1,6 @@
+import { Lock } from 'lucide-react'
+import { FundDropped } from '@/components/ui/FundDropped'
+import { V2 } from '@/lib/v2'
 // Balance sheet by the MoonSafe framework (spec 11), Balance Sheet v2 (Hieu, 2026-10-31): the emergency fund against its floor, then
 // two views. Split = Safety, Traditional and Crypto as bars by value, sized by the investments (Hieu, 2026-11-01; no net worth, no total asked).
 // Cash flow = income, spending, debt payments and each debt in one block, with the emergency fund target they size. Everything comes
@@ -24,9 +27,12 @@ export function BalanceSheet(_: { onOpenChat: () => void }) {
   const fundFull = b.fund.floorUsd !== null && b.fund.met
   const fundSub = b.fund.floorUsd === null ? 'Needs your spending' : fundFull ? 'Full' : `${formatNumber(b.fund.months ?? 0)} of ${b.fund.floorMonths} months`
 
+  const splitLocked = V2 && !fundFull && !profile.profile?.fundWasFull
+
   return (
     <Screen>
       <Title>Balance sheet</Title>
+      <FundDropped />
 
       {!known && <Notice tone="warning" title="Your balance sheet is empty">Talk to the agent in the Chat tab. It fills in as you share.</Notice>}
       {known && fx.vndPerUsd === null && <Notice tone="warning">No exchange rate yet, figures in VND show “–” for now.</Notice>}
@@ -42,13 +48,15 @@ export function BalanceSheet(_: { onOpenChat: () => void }) {
       )}
 
       <div className="lg:hidden">
-        <Toggle value={view} onChange={setView} options={[{ value: 'alloc', label: 'Split' }, { value: 'flow', label: 'Cash flow' }]} />
+        <Toggle value={view} onChange={setView} options={[{ value: 'alloc', label: splitLocked ? 'Split (locked)' : 'Split' }, { value: 'flow', label: 'Cash flow' }]} />
       </div>
 
       <div className="flex flex-col gap-4 lg:grid lg:grid-cols-12 lg:gap-6 lg:items-start">
         <GlassCard className={`${view === 'alloc' ? 'flex' : 'hidden lg:flex'} flex-col gap-2 p-4 lg:p-6 lg:col-span-7`}>
           <div className="hidden lg:block"><Heading>Split</Heading></div>
-          <AllocationPies compact={!known} />
+          {splitLocked
+            ? <p className="flex items-center gap-2 text-[16px] leading-6 py-4" style={{ color: 'var(--subtle)' }}><Lock size={20} className="flex-shrink-0" />Unlocks when your emergency fund is full</p>
+            : <AllocationPies compact={!known} />}
         </GlassCard>
 
         {/* Cash flow and debt are one block: together they size the emergency fund. */}

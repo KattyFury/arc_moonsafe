@@ -1,3 +1,4 @@
+import { FundDropped } from '@/components/ui/FundDropped'
 // Screens 9 / 9b — Invest. Locked: what is missing (conditions 6 col + actions 6 col). Open (Hieu, 2026-10-30, option 2a): the next
 // step for each part of the split, Crypto (buy cirBTC here), Traditional (with a broker; "How" asks the agent), Safety (savings).
 // Buying cirBTC has no cap and no warning above the target: how much is the user's call (Hieu, 2026-10-30).
@@ -128,6 +129,7 @@ function InvestOpen({ onAsk }: { onAsk: (question: string) => void }) {
 
   return (
     <Screen>
+      <FundDropped />
       <Grid>
         <Col span={7}>
           <div className="flex flex-col gap-2">

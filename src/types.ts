@@ -60,6 +60,8 @@ export interface Debt {
   term?: 'short' | 'long'
   /** Paid per month (interest-free debt: what the user actually pays); null = not told. */
   monthlyPayment: number | null
+  /** Said to be under 10% a year, with no number given. */
+  lowRate?: boolean
   /** Required payment, or flexible (pay when you can). */
   required?: boolean
   updatedAt: number
@@ -81,6 +83,12 @@ export interface FinancialProfile {
   v: 2
   /** Money set aside for known expenses (CORE section 11). Tracking only. */
   sinking?: SinkingFund[]
+  /** First chat, V2 (CORE section 12): 'v2' = the month table of src/lib/onboard.ts; fundMonths = the user's own pick. */
+  monthsRule?: 'v2'
+  fundMonths?: number
+  savingsAsked?: boolean
+  /** The fund was full at least once: tabs and buying never lock again, only a warning. */
+  fundWasFull?: boolean
   /** One active financial plan; household scope does not create shared wallet permissions. */
   planningScope?: 'individual' | 'household'
   age: number | null

@@ -8,6 +8,7 @@
 // functions/api/chat.ts both call computeBalance, so the screens and the agent quote the same numbers
 // and open the buy lock with the same rule.
 
+import { suggestMonths } from './onboard'
 import { fundFloorMonths, isPriorityDebt, param, targetMix, type MixKey } from '../kb/kb'
 import type { Currency, Debt, FinancialProfile, Holding } from '../types'
 import { BTC_SYMBOLS, categoryOf, cirBtcHolding, priceKindOf, STABLECOINS, subgroupOf } from './profile'
@@ -86,7 +87,7 @@ export interface DebtLine { debt: Debt; usd: number | null; monthlyUsd: number |
 
 /** Priority debt (spec 5.2). Not told yet: a debt of unknown type or rate counts as priority, so the lock never opens by mistake. */
 export function debtIsPriority(d: Debt): boolean {
-  if (d.ratePct === 0) return false
+  if (d.ratePct === 0 || (d.lowRate && d.ratePct === null)) return false
   if (d.ratePct === null) return d.type !== 'family_no_interest'
   // A debt of unknown kind with a known rate (the form asks the rate, not the kind) goes by the rate (real chat 2026-11-03).
   if (d.type === 'unknown') return d.ratePct >= param('priority_debt_rate_pct')
@@ -229,7 +230,7 @@ export function computeBalance(input: BalanceInput): Balance {
   }
 
   // Emergency fund against its floor (spec 5.1). Unknown dependents count as none.
-  const floorMonths = fundFloorMonths({ income_stable: p?.incomeStable ?? null, dependents: p?.dependents ?? 0, sole_earner: p?.soleEarner ?? false })
+  const floorMonths = p?.fundMonths ?? (p?.monthsRule === 'v2' ? suggestMonths(p) : fundFloorMonths({ income_stable: p?.incomeStable ?? null, dependents: p?.dependents ?? 0, sole_earner: p?.soleEarner ?? false }))
   const vault = input.vaultUsd
   const floorUsd = spending !== null ? spending * floorMonths : null
   const starterUsd = spending !== null ? spending * param('starter_fund_months') : null
@@ -254,10 +255,11 @@ export function computeBalance(input: BalanceInput): Balance {
   const untold = pri.filter(l => l.debt.type === 'unknown' || l.debt.ratePct === null)
   const known = pri.filter(l => !untold.includes(l))
   if (untold.length) missing.push(`say whether ${untold.map(l => `"${l.debt.name}"`).join(' and ')} charges interest, and how much a year`)
-  if (known.length) missing.push(`pay off ${usd(sumBy(known, l => l.usd ?? 0))} of priority debt`)
-  if (fund.gap !== null && fund.gap > 0.005) missing.push(`add ${usd(fund.gap)} to the emergency fund (${floorMonths} months of spending)`)
+  if (known.length) missing.push(sumBy(known, l => l.usd ?? 0) > 0 ? `pay off ${usd(sumBy(known, l => l.usd ?? 0))} of priority debt` : 'pay off your priority debt')
+  const wasFull = !!p?.fundWasFull && vault !== null
+  if (!wasFull && fund.gap !== null && fund.gap > 0.005) missing.push(`add ${usd(fund.gap)} to the emergency fund (${floorMonths} months of spending)`)
   if (spending !== null && vault === null) missing.push('load your fund balance')
-  const open = missing.length === 0 && fund.met
+  const open = missing.length === 0 && (fund.met || wasFull)
   const list = missing.length > 1 ? `${missing.slice(0, -1).join(', ')} and ${missing[missing.length - 1]}` : missing[0] ?? ''
   const lock: Balance['lock'] = { open, missing, text: open ? 'cirBTC buying is open.' : `To open cirBTC buying: ${list}.` }
 

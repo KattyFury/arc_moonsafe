@@ -1,3 +1,5 @@
+import { QUESTIONS, type AnswerStep, type OnboardValues } from '@/lib/onboard'
+import { V2 } from '@/lib/v2'
 // Chat with the MoonSafe agent (/api/chat). History lives in localStorage and is synced
 // to /api/userdata (src/lib/cloud.ts) so it follows the Privy account.
 // What the agent recorded comes back as a list of operations (src/lib/profile.ts ProfileOp),
@@ -19,9 +21,21 @@ const MAX_SEND = 30
 /** Greeting shown to someone who already saved a declaration (UI only, never sent to the model). */
 export const welcomeBack = (balanceOpen: boolean) => `Welcome back! I still have the finances you shared${balanceOpen ? ', you can review them in the **Balance** tab' : ''}. If anything has changed, just tell me and I will update it.\n\nWhat shall we look at today: spending, your emergency fund or investing?`
 
+const V2_WELCOME = `Hi! I'm MoonSafe, your personal finance agent for Web3.
+
+**MoonSafe** helps you build a money base before you invest: an emergency fund kept onchain, in a vault only you can withdraw from. Once it's full, you plan how to split the rest.
+
+**What I do:**
+- **Teach you:** each idea in plain words, right when you need it, with your own numbers
+- **Plan with you:** your emergency fund target, which debt to pay first, saving for big expenses, then how to split your money
+
+You make every decision. I never tell you what to buy or sell.
+
+Let's start with 4 short questions. ${QUESTIONS.spending}`
+
 export const WELCOME: ChatMessage = {
   role: 'assistant',
-  content: 'Hi! I am MoonSafe, your **personal finance advisor** for Web3.\n\nI help you **understand where your money goes**, keep a **safety net** for bad months, and **invest in balance** across stocks, gold and crypto, with the reason behind every step.\n\nShare as much as you like and I will advise from there. Where would you like to start: spending, saving or investing?',
+  content: V2 ? V2_WELCOME : 'Hi! I am MoonSafe, your **personal finance advisor** for Web3.\n\nI help you **understand where your money goes**, keep a **safety net** for bad months, and **invest in balance** across stocks, gold and crypto, with the reason behind every step.\n\nShare as much as you like and I will advise from there. Where would you like to start: spending, saving or investing?',
   timestamp: 0,
 }
 
@@ -65,6 +79,8 @@ export type StoredCard =
   | { id: number; at: number; kind: 'open' | 'deposit' | 'withdraw' | 'buy' | 'dca'; amount: string; intervalDays?: number; status?: 'done' | 'cancelled' }
   /** A reported placement waiting for the user's confirmation (src/lib/record.ts). */
   | { id: number; at: number; kind: 'record'; record: RecordRequest; status?: 'done' | 'cancelled' }
+  /** V2 first chat: one answer waiting for Confirm / Edit (src/lib/onboard.ts). */
+  | { id: number; at: number; kind: 'onboard'; step: AnswerStep; values: OnboardValues; status?: 'done' | 'cancelled' }
   /** Several declared things waiting to be confirmed one by one (src/components/chat/ItemsCard.tsx); `ask` = what the agent still has to ask once they are done. */
   /** The first questions as a form (src/components/chat/IntakeFormCard.tsx): `keys` = the sections still unknown, `values` = the draft. */
   | { id: number; at: number; kind: 'form'; keys: string[]; seen: number | null; values: FormValues; status?: 'done' | 'cancelled'; saved?: number }
@@ -181,6 +197,33 @@ export function useAgent(hooks: AgentHooks) {
     }
   }, [messages])
 
+  /** V2 first chat: the model only reads this answer; the app shows a card and saves on Confirm. */
+  const sendAnswer = useCallback(async (text: string, step: AnswerStep, onValues: (v: OnboardValues, at: number) => void) => {
+    const history: ChatMessage[] = [...messages.filter(m => !m.error), { role: 'user', content: text, timestamp: Date.now() }]
+    setMessages(history)
+    writeChat(history)
+    setLoading(true)
+    try {
+      const res = await fetch('/api/chat', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', ...await authHeader() },
+        body: JSON.stringify({ onboard: step, messages: history.filter(m => m.timestamp !== 0).slice(-6).map(m => ({ role: m.role, content: m.content })) }),
+      })
+      const data = await res.json().catch(() => null) as { content?: string; error?: string; onboard?: { values: OnboardValues } | null; power?: AiPower | null } | null
+      if (data?.power) hooksRef.current.onPower?.(data.power)
+      if (!res.ok || !data?.content) throw new Error(data?.error ?? `HTTP ${res.status}`)
+      const at = Date.now()
+      if (data.onboard) onValues(data.onboard.values, at)
+      const final: ChatMessage[] = [...history, { role: 'assistant', content: data.content, timestamp: at }]
+      setMessages(final)
+      writeChat(final)
+    } catch (e) {
+      setMessages([...history, { role: 'assistant', content: `The agent cannot reply right now (${(e as Error).message}). Please try again in a few minutes.`, timestamp: Date.now(), error: true }])
+    } finally {
+      setLoading(false)
+    }
+  }, [messages])
+
   const clearChat = useCallback(() => {
     clearChatStorage()
     setMessages([WELCOME])
@@ -195,5 +238,5 @@ export function useAgent(hooks: AgentHooks) {
     return timestamp
   }, [messages])
 
-  return { messages, loading, sendMessage, clearChat, addNote }
+  return { messages, loading, sendMessage, sendAnswer, clearChat, addNote }
 }
