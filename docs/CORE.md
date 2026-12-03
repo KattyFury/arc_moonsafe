@@ -127,19 +127,27 @@ Bỏ chữ "người giữ quỹ" và "người tư vấn" của V1.
 - Một tháng: tiền vào, chi tiêu, trả nợ, từng quỹ định trước, còn lại; mỗi dòng một thanh.
 - Còn lại = tiền vào − chi tiêu − trả nợ − quỹ định trước. Âm thì dòng đỏ, ghi số thiếu mỗi tháng.
 - Số tháng để đầy quỹ dự phòng = còn thiếu / còn lại (giả định dồn hết vào quỹ). Còn lại ≤ 0 thì không ước tính.
-- Thu nhập không đều: dùng con số thận trọng người dùng đưa.
+- Thu nhập không đều: dùng con số trung bình (tổng 12 tháng gần nhất / 12, tính cả tháng bằng 0).
 - % ở đây là phần của thu nhập tháng, không đổi luật "không %" của 3 thanh ở mục 4.
 
 **Tái cân bằng:** được giải thích khi người dùng hỏi, kể cả việc nó có thể cần bán. Không bao giờ bảo "bán" hay "mua"; màn tỷ lệ giữ nguyên.
 
-**Kiến thức agent dạy** (chỉ lấy lý thuyết, app không có bài học hay bài thi):
-- Dòng tiền, lập ngân sách theo con số thận trọng khi thu nhập không đều.
+**Kiến thức agent dạy** (chỉ lấy lý thuyết; app không có bài học theo thứ tự, không có bài thi; có 1 trang tra cứu kiến thức):
+- Dòng tiền, lập ngân sách theo thu nhập trung bình khi thu nhập không đều.
 - Quỹ dự phòng khác quỹ định trước.
 - Trả nợ: avalanche và snowball, xem cả phí và điều khoản.
 - Phân bổ: đa dạng hoá, thanh khoản, thời gian, rủi ro.
 - Rủi ro USDC: mất neo, tỷ giá, lưu ký, smart contract, đổi ra tiền.
 
 **Không đổi:** công thức quỹ dự phòng, vault, phí, ngưỡng nợ 10%, chưa đầy quỹ thì không bàn đầu tư (giải thích khái niệm khi được hỏi thì được, không khuyên mua gì).
+
+## 12. Bổ sung (Hiếu chốt 2026-12-03, sau spec [SPEC-2026-12-03.md](SPEC-2026-12-03.md); mục này thắng các mục trên khi khác nhau)
+
+- Lần đầu vào app: không form, agent hỏi 4 câu trong chat (spec mục 2); câu 3 hỏi thêm thu nhập có đều không.
+- Số tháng dự phòng (gợi ý, người dùng đổi được): 3 đều và không ai phụ thuộc; 9 không đều hoặc có người phụ thuộc; 12 cả hai; 6 khi chưa biết.
+- Quỹ chưa đầy: Cash flow vẫn xem được, chỉ khóa Split (và tab Invest).
+- Quỹ từng đầy rồi tụt: không khóa lại, kể cả nút mua cirBTC; chỉ cảnh báo.
+- AI: chỉ Claude Haiku. Latch: để sau.
 
 ## Chưa chốt
 
