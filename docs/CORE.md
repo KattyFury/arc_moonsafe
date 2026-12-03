@@ -124,7 +124,7 @@ Bỏ chữ "người giữ quỹ" và "người tư vấn" của V1.
 - Được ghi khi quỹ dự phòng chưa đầy; agent nhắc quỹ dự phòng trước.
 
 **Dòng tiền phải trực quan, người mới nhìn là hiểu.**
-- Một tháng: tiền vào, chi tiêu, trả nợ, từng quỹ định trước, còn lại; mỗi dòng một thanh, kèm % của tiền vào.
+- Một tháng: tiền vào, chi tiêu, trả nợ, từng quỹ định trước, còn lại; mỗi dòng một thanh.
 - Còn lại = tiền vào − chi tiêu − trả nợ − quỹ định trước. Âm thì dòng đỏ, ghi số thiếu mỗi tháng.
 - Số tháng để đầy quỹ dự phòng = còn thiếu / còn lại (giả định dồn hết vào quỹ). Còn lại ≤ 0 thì không ước tính.
 - Thu nhập không đều: dùng con số thận trọng người dùng đưa.
