@@ -196,6 +196,8 @@ function migrateV1(raw: Record<string, unknown>, now: number): FinancialProfile 
 // A split saved before the cap (Hieu, 2026-11-03) reads as the cap.
 const split = (v: unknown): number | null => { const n = num(v); return n !== null && n >= 0 && n <= 100 ? Math.min(n, MAX_CRYPTO_SPLIT) : null }
 
+const strings = (v: unknown): string[] => Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string').slice(-60).map(x => x.slice(0, 200)) : []
+
 export function normalizeProfile(raw: Record<string, unknown> | null | undefined, now = Date.now()): FinancialProfile {
   if (!raw) return { ...EMPTY_PROFILE }
   if (raw.v !== 2) return migrateV1(raw, now)
@@ -211,6 +213,8 @@ export function normalizeProfile(raw: Record<string, unknown> | null | undefined
     ...(num(raw.fundMonths) ? { fundMonths: num(raw.fundMonths)! } : {}),
     ...(raw.savingsAsked === true ? { savingsAsked: true } : {}),
     ...(raw.fundWasFull === true ? { fundWasFull: true } : {}),
+    ...(strings(raw.taught).length ? { taught: strings(raw.taught) } : {}),
+    ...(strings(raw.history).length ? { history: strings(raw.history).slice(-50) } : {}),
     holdings: list(raw.holdings, x => readHolding(x, now)),
     debts: list(raw.debts, x => readDebt(x, now)),
     debtsComplete: raw.debtsComplete === true,
@@ -243,7 +247,7 @@ export const hasAnyData = (p: FinancialProfile | null | undefined): boolean =>
 
 // ---- operations (what the agent's tools become) ---------------------------------------------
 
-export type ProfileFields = Partial<Pick<FinancialProfile, 'monthsRule' | 'fundMonths' | 'savingsAsked' | 'fundWasFull' | 'planningScope' | 'age' | 'ageDeclined' | 'incomeStable' | 'dependents' | 'soleEarner' | 'debtsComplete' | 'nearGoal' | 'noNearGoal' | 'hasWindfalls' | 'windfallsYearly' | 'cryptoDropOk' | 'insured' | 'cryptoSplit'>>
+export type ProfileFields = Partial<Pick<FinancialProfile, 'monthsRule' | 'fundMonths' | 'savingsAsked' | 'fundWasFull' | 'taught' | 'history' | 'planningScope' | 'age' | 'ageDeclined' | 'incomeStable' | 'dependents' | 'soleEarner' | 'debtsComplete' | 'nearGoal' | 'noNearGoal' | 'hasWindfalls' | 'windfallsYearly' | 'cryptoDropOk' | 'insured' | 'cryptoSplit'>>
 
 /** The holding the user declared for the USDC in THIS (connected) wallet, if there is one. */
 export function appWalletHolding(p: FinancialProfile | null): Holding | undefined {
@@ -365,6 +369,7 @@ export function readOps(raw: unknown, now = Date.now()): ProfileOp[] {
         if (id && Object.keys(patch).length) out.push({ op: o.op, id, patch } as ProfileOp)
         break
       }
+      case 'set_sinking': { const f = readSinking(o.fund, now); if (f) out.push({ op: 'set_sinking', fund: f }); break }
       case 'remove_holding': case 'remove_debt': case 'remove_income': case 'remove_expense':
         if (id) out.push({ op: o.op, id })
         break

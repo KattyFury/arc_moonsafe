@@ -6,6 +6,10 @@ import { applyOps, normalizeProfile } from '../src/lib/profile'
 import { computeBalance } from '../src/lib/allocation'
 import { EMPTY_PROFILE } from '../src/types'
 import { handleOnboard } from '../functions/_lib/onboard'
+import { describeOps, historyLines } from '../src/lib/changes'
+import { nextLesson } from '../src/lib/lessons'
+import { readOps } from '../src/lib/profile'
+import { GUIDE } from '../src/kb/guide'
 
 let p = EMPTY_PROFILE
 assert.equal(onboardStep(p), 'spending')
@@ -43,6 +47,25 @@ assert.equal(balance({ ...free, fundWasFull: true }, 100).lock.open, true)
 // A debt said to be under 10% is not priority; one at 10% or more is.
 assert.equal(balance(applyOps(free, toOps('debt', { debtPayment: 50, highInterest: false })), 1000).debts.priorityCount, 0)
 assert.equal(balance(applyOps(free, toOps('debt', { debtPayment: 50, highInterest: true })), 1000).debts.priorityCount, 1)
+
+// Chat edits: the card says old and new, history keeps only what was replaced, and a sinking fund from the server survives.
+const edit = [{ op: 'set_expense' as const, expense: { ...p.expenses[0], monthly: 900 } }]
+assert.deepEqual(describeOps(p, edit), [{ label: 'Monthly spending a month', before: '$800', after: '$900' }])
+assert.equal(historyLines(p, edit)[0], 'Monthly spending a month: $800 → $900')
+const goal = readOps([{ op: 'set_sinking', fund: { id: 's1', name: 'Laptop', target: 1200, saved: 0, due: '2027-12', updatedAt: 1 } }])
+assert.equal(goal.length, 1)
+assert.equal(describeOps(p, goal)[0].after, '$0 / $1,200 by 2027-12')
+
+// Lessons: one that applies and was not given; each points at a section of the knowledge page.
+const facts = { debtRate: 22, fundMet: false, fundWasFull: false, vaultUsd: 0, targetUsd: 9000, spendingUsd: 1000, age: null, taught: [] as string[] }
+const seen: string[] = []
+for (const f of [facts, facts, { ...facts, vaultUsd: 100 }, { ...facts, fundWasFull: true, fundMet: true, age: 30 }]) {
+  const l = nextLesson({ ...f, taught: seen })!
+  seen.push(l.id)
+  const topic = /Read more: (.+)$/m.exec(l.text)![1]
+  assert.ok(GUIDE.some(s => s.title === topic), topic)
+}
+assert.deepEqual(seen, ['debt', 'usdc', 'sinking', 'allocation'])
 
 // The server: a tool call gives values, plain text is passed back as a question.
 const realFetch = globalThis.fetch

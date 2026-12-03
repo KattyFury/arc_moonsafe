@@ -1,3 +1,5 @@
+import { historyLines } from '@/lib/changes'
+import { V2 } from '@/lib/v2'
 // Finances the user told the agent (profile v2, src/types.ts). localStorage is the fast local copy;
 // every change is also sent to /api/userdata (src/lib/cloud.ts) so it follows the Privy account.
 // Any stored shape is read through normalizeProfile, so a v1 record is migrated on load.
@@ -48,7 +50,11 @@ export function useProfileState(): ProfileState {
   const apply = useCallback((ops: ProfileOp[]) => {
     if (!ops.length) return
     setProfile(prev => {
-      const next = { ...applyOps(prev ?? EMPTY_PROFILE, ops), savedAt: Date.now() }
+      const before = prev ?? EMPTY_PROFILE
+      const next = { ...applyOps(before, ops), savedAt: Date.now() }
+      // V2 keeps the values that were replaced.
+      const old = V2 ? historyLines(before, ops) : []
+      if (old.length) next.history = [...(next.history ?? []), ...old.map(l => `${new Date().toISOString().slice(0, 10)} ${l}`)].slice(-50)
       writeLocal(next)
       cloudSave({ profile: next })
       return next

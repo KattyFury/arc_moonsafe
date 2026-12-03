@@ -64,6 +64,12 @@ export function CashflowCard({ compact = false, full = false }: { compact?: bool
       {bar(left, 'var(--success)')}
       {full && row('Emergency fund target', fund.floorUsd === null ? 'needs your spending' : `${moneyUsd(fund.floorUsd)}, ${fund.floorMonths} months`, 'value')}
       {full && months !== null && row(`${moneyUsd(fund.gap!)} to go`, `about ${months} month${months === 1 ? '' : 's'}`, 'sub')}
+      {V2 && full && !!profile.profile?.history?.length && (
+        <details className="text-[14px] leading-5" style={{ color: 'var(--subtle)' }}>
+          <summary className="cursor-pointer font-semibold">History</summary>
+          <ul className="flex flex-col gap-1 pt-2">{profile.profile.history.slice(-8).reverse().map((h, i) => <li key={i}>{h}</li>)}</ul>
+        </details>
+      )}
       {ratio !== null && (
         <div className="flex flex-col gap-1">
           <div className="flex justify-between text-[14px] leading-5">

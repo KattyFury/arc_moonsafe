@@ -1,3 +1,4 @@
+import type { Change } from '@/lib/changes'
 import { QUESTIONS, type AnswerStep, type OnboardValues } from '@/lib/onboard'
 import { V2 } from '@/lib/v2'
 // Chat with the MoonSafe agent (/api/chat). History lives in localStorage and is synced
@@ -81,6 +82,8 @@ export type StoredCard =
   | { id: number; at: number; kind: 'record'; record: RecordRequest; status?: 'done' | 'cancelled' }
   /** V2 first chat: one answer waiting for Confirm / Edit (src/lib/onboard.ts). */
   | { id: number; at: number; kind: 'onboard'; step: AnswerStep; values: OnboardValues; status?: 'done' | 'cancelled' }
+  /** V2: numbers changed by chatting, waiting for Confirm / Edit. */
+  | { id: number; at: number; kind: 'changes'; ops: unknown; changes: Change[]; status?: 'done' | 'cancelled' }
   /** Several declared things waiting to be confirmed one by one (src/components/chat/ItemsCard.tsx); `ask` = what the agent still has to ask once they are done. */
   /** The first questions as a form (src/components/chat/IntakeFormCard.tsx): `keys` = the sections still unknown, `values` = the draft. */
   | { id: number; at: number; kind: 'form'; keys: string[]; seen: number | null; values: FormValues; status?: 'done' | 'cancelled'; saved?: number }
@@ -101,7 +104,7 @@ export interface AgentHooks {
   /** Context the agent sees (declared numbers, fund progress, DCA). */
   getContext: () => Record<string, unknown>
   /** What the agent recorded this turn (profile, holdings, debts, incomes, expenses), applied in one save. */
-  onOps: (ops: ProfileOp[]) => void
+  onOps: (ops: ProfileOp[], at: number) => void
   onDcaStop: () => void
   /** UI actions the agent asked for (cards, charts, screens), with the timestamp of the reply they belong to. */
   onActions?: (actions: AgentAction[], replyAt: number) => void
@@ -156,6 +159,7 @@ export function useAgent(hooks: AgentHooks) {
           // The greeting (timestamp 0) is UI-only: sending it made the model re-ask questions already answered.
           messages: history.filter(m => m.timestamp !== 0).slice(-MAX_SEND).map(m => ({ role: m.role, content: m.content })),
           context: hooksRef.current.getContext(),
+          ...(V2 ? { v2: true } : {}),
         }),
       })
       const data = await res.json().catch(() => null) as { content?: string; error?: string; ops?: unknown; dcaStop?: boolean; actions?: AgentAction[]; code?: string; power?: AiPower | null } | null
@@ -175,9 +179,9 @@ export function useAgent(hooks: AgentHooks) {
 
       const content = data.content.trim()
       const ops = readOps(data.ops)
-      if (ops.length) hooksRef.current.onOps(ops)
-      if (data.dcaStop) hooksRef.current.onDcaStop()
       const replyAt = Date.now()
+      if (ops.length) hooksRef.current.onOps(ops, replyAt)
+      if (data.dcaStop) hooksRef.current.onDcaStop()
       if (data.actions?.length) hooksRef.current.onActions?.(data.actions, replyAt)
 
       const final = [...history, { role: 'assistant' as const, content, timestamp: replyAt }]

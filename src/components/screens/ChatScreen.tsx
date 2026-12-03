@@ -1,3 +1,9 @@
+import { EMPTY_PROFILE } from '@/types'
+import { BookOpen } from 'lucide-react'
+import { AgeCard, ChangeCard } from '@/components/chat/ChangeCards'
+import { GuideSheet } from '@/components/chat/GuideSheet'
+import { describeOps } from '@/lib/changes'
+import { nextLesson } from '@/lib/lessons'
 import { AnswerCard, TargetCard } from '@/components/chat/OnboardCard'
 import { interestNote, onboardStep, toOps, QUESTIONS, suggestMonths } from '@/lib/onboard'
 import { V2 } from '@/lib/v2'
@@ -54,17 +60,20 @@ const STARTS: Array<{ label: string; icon: LucideIcon }> = [
 ]
 
 export function ChatScreen({ onError, onActions, ask = null, onAsked }: { onError: (m: string | null) => void; onActions: (a: AgentAction[]) => void; ask?: string | null; onAsked?: () => void }) {
-  const { profile, vault, math, cirBtc, vndToUsdc, prices } = useApp()
+  const { profile, vault, math, balance, cirBtc, vndToUsdc, prices } = useApp()
   // Deposit / withdraw / buy / DCA cards and charts under the agent's replies, by reply timestamp.
   // Stored, so a chat remounted mid-signature (wallet switching network) keeps them (real chat 2026-10-27).
   const [extras, setExtras] = useState(readChatExtras)
   useEffect(() => { writeChatExtras(extras) }, [extras])
-  const cards: ChatAction[] = extras.cards.flatMap(c => c.kind === 'record' || c.kind === 'items' || c.kind === 'form' || c.kind === 'onboard' ? [] : [{ ...c, amount: BigInt(c.amount), intervalDays: c.intervalDays ?? 7 }])
+  const cards: ChatAction[] = extras.cards.flatMap(c => c.kind === 'record' || c.kind === 'items' || c.kind === 'form' || c.kind === 'onboard' || c.kind === 'changes' ? [] : [{ ...c, amount: BigInt(c.amount), intervalDays: c.intervalDays ?? 7 }])
   const records = extras.cards.flatMap(c => c.kind === 'record' ? [c] : [])
   const itemCards = extras.cards.flatMap(c => c.kind === 'items' ? [c] : [])
   const formCards = extras.cards.flatMap(c => c.kind === 'form' ? [c] : [])
   const onboardCards = extras.cards.flatMap(c => c.kind === 'onboard' ? [c] : [])
   const step = V2 ? onboardStep(profile.profile) : null
+  const changeCards = extras.cards.flatMap(c => c.kind === 'changes' ? [c] : [])
+  const setCard = (id: number, status: 'done' | 'cancelled') => setExtras(x => ({ ...x, cards: x.cards.map(c => c.id === id ? { ...c, status } : c) }))
+  const [guide, setGuide] = useState<string | null>(null)
   const handleActions = (actions: AgentAction[], at: number) => {
     const screens = actions.filter(a => a.type === 'open_screen')
     if (screens.length) onActions(screens)
@@ -77,6 +86,7 @@ export function ChatScreen({ onError, onActions, ask = null, onAsked }: { onErro
         continue
       }
       // The first questions as a form to fill in.
+      if (V2 && a.type === 'intake_form') continue
       if (a.type === 'intake_form') { next.push({ id: Date.now() + next.length, at, kind: 'form', keys: a.keys ?? [], seen: a.seen ?? null, values: EMPTY_FORM }); continue }
       // Several things declared at once: confirm them one by one before anything is saved.
       if (a.type === 'confirm_items') {
@@ -165,13 +175,38 @@ export function ChatScreen({ onError, onActions, ask = null, onAsked }: { onErro
       cirBtcUsdc: cirBtc.balance === 0n ? 0 : cirBtc.valueUsdc6 !== null ? Number(cirBtc.valueUsdc6) / 1_000_000 : null,
       dca: cirBtc.dca ? { amountUsdc: formatUsdc(BigInt(cirBtc.dca.amountUsdc)), everyDays: cirBtc.dca.intervalDays } : null,
     }),
-    onOps: profile.apply,
+    // V2: nothing the agent heard is saved before the user confirms it.
+    onOps: (ops, at) => {
+      if (!V2) { profile.apply(ops); return }
+      // Described now, against the values before: the card keeps the same words after it is saved.
+      const changes = describeOps(profile.profile ?? EMPTY_PROFILE, ops)
+      if (!changes.length) { profile.apply(ops); return }
+      setExtras(x => ({ ...x, cards: [...x.cards, { id: Date.now() + 500, at, kind: 'changes' as const, ops, changes }].slice(-40) }))
+    },
     onDcaStop: () => { cirBtc.stopDca(); toast('DCA stopped') },
     onActions: handleActions,
     onPower: p => { if (p) { setPower(p); if (isOutOfPower(p)) setPowerOpen(true) } },
   })
 
   const count = messages.length
+
+  // V2 teaching (spec 3): one lesson at the moment it matters, at most one between two messages of the user.
+  const askAge = V2 && !step && !!profile.profile?.fundWasFull && profile.profile.age === null && !profile.profile.ageDeclined
+  useEffect(() => {
+    if (!V2 || step || loading || askAge || !profile.profile) return
+    const lastUser = messages.map(m => m.role === 'user' && !m.hidden).lastIndexOf(true)
+    if (messages.slice(lastUser + 1).some(m => m.content.includes('Read more:'))) return
+    const rates = balance.debts.lines.filter(l => l.priority && l.debt.ratePct !== null).map(l => l.debt.ratePct!)
+    const lesson = nextLesson({
+      debtRate: rates.length ? Math.max(...rates) : null, fundMet: balance.fund.met, fundWasFull: !!profile.profile.fundWasFull,
+      // No vault yet = nothing in it; unread stays unknown.
+      vaultUsd: balance.fundUsd ?? (vault.ready && !vault.readError && !vault.vaultAddress ? 0 : null), targetUsd: balance.fund.floorUsd, spendingUsd: balance.cashflow.spending,
+      age: profile.profile.age ?? (profile.profile.ageDeclined ? 30 : null), taught: profile.profile.taught ?? [],
+    })
+    if (!lesson) return
+    profile.apply([{ op: 'update_profile', fields: { taught: [...(profile.profile.taught ?? []), lesson.id] } }])
+    addNote(lesson.text)
+  }, [step, loading, askAge, balance, vault.ready, profile.profile?.taught, messages.length]) // eslint-disable-line react-hooks/exhaustive-deps
   // A new reply from the agent is shown from its first line, not its last: a long reply never has to be scrolled back up to read
   // (Hieu, 2026-10-29). The user's own message and the "thinking" dots still scroll to the bottom.
   useEffect(() => {
@@ -246,6 +281,13 @@ export function ChatScreen({ onError, onActions, ask = null, onAsked }: { onErro
                   {renderContent(msg.timestamp === 0 ? (profile.known && !(V2 && (step || messages.some(m => m.role === 'user' && !m.hidden))) ? welcomeBack(math.fundOk) : WELCOME.content) : msg.content)}
                 </div>
               </div>
+              {V2 && msg.role === 'assistant' && /Read more: (.+)$/m.test(msg.content) && (
+                <button onClick={() => setGuide(/Read more: (.+)$/m.exec(msg.content)![1].trim())} className="ml-10 self-start flex items-center gap-2 text-[14px] leading-5 font-semibold" style={{ color: 'var(--accent)' }}>
+                  <BookOpen size={16} />Open this topic
+                </button>
+              )}
+              {msg.role === 'assistant' && changeCards.filter(c => c.at === msg.timestamp).map(c => <ChangeCard key={c.id} changes={c.changes} status={c.status}
+                onConfirm={() => { profile.apply(readOps(c.ops)); setCard(c.id, 'done') }} onEdit={() => { setCard(c.id, 'cancelled'); addNote('No problem, tell me the right numbers.') }} />)}
               {!V2 && msg.timestamp === 0 && !profile.known && !messages.some(m => m.role === 'user' && !m.hidden) && (
                 <div className="rise-in ml-10 flex flex-wrap gap-2" style={{ animationDelay: '160ms' }}>
                   {STARTS.map(({ label, icon: Icon }) => (
@@ -267,6 +309,7 @@ export function ChatScreen({ onError, onActions, ask = null, onAsked }: { onErro
           ))}
 
           {step === 'target' && !loading && <TargetCard onConfirm={confirmTarget} />}
+          {askAge && !loading && <AgeCard onAge={age => profile.apply([{ op: 'update_profile', fields: { age, ageDeclined: false } }])} onSkip={() => profile.apply([{ op: 'update_profile', fields: { ageDeclined: true } }])} />}
 
           {loading && (
             <div className="flex gap-2 items-end justify-start">
@@ -289,13 +332,20 @@ export function ChatScreen({ onError, onActions, ask = null, onAsked }: { onErro
 
         <ShortcutBar disabled={loading} onSaved={note => { addNote(note) }} />
 
+        {guide !== null && <GuideSheet open={guide} onClose={() => setGuide(null)} />}
+
         {/* Composer */}
-        <div className="flex-shrink-0 flex px-4 pt-2 pb-4 lg:px-6 lg:pb-6" style={{ background: 'var(--chat-bg)' }}>
+        <div className="flex-shrink-0 flex items-end gap-2 px-4 pt-2 pb-4 lg:px-6 lg:pb-6" style={{ background: 'var(--chat-bg)' }}>
           {/* One rounded box: the Send button sits INSIDE it, at the bottom right, so it stays put as the box grows (Hieu, 2026-10-28).
               The box grows with the text up to COMPOSER_MAX_PX, then scrolls (scrollbar hidden). No JS measuring: an invisible copy of
               the text sits in the same grid cell and gives the cell its height, so the box is always exactly as tall as its text.
               Enter sends on a computer, Shift+Enter starts a new line; on a phone Enter starts a new line (the Send button sends).
               Enter while an input method is composing (Vietnamese Telex) is left alone. */}
+          {V2 && (
+            <button onClick={() => setGuide('')} aria-label="Learn" className="w-14 h-14 flex-shrink-0 rounded-full flex items-center justify-center border border-[var(--line)]" style={{ background: 'var(--bg)', color: 'var(--accent)' }}>
+              <BookOpen size={24} />
+            </button>
+          )}
           <div className="flex-1 min-w-0 grid">
             <div aria-hidden className="col-start-1 row-start-1 invisible overflow-hidden whitespace-pre-wrap break-words pl-5 pr-16 py-[15px] border border-transparent text-[16px] leading-6"
               style={{ maxHeight: COMPOSER_MAX_PX }}>{input + ' '}</div>

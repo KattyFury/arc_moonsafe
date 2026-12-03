@@ -67,6 +67,8 @@ interface RequestBody {
   context?: Record<string, unknown> | null
   /** Eval harness: also return the computed figures, notes and patterns (no secrets in them). */
   debug?: boolean
+  /** The V2 app: sinking funds can be recorded, and every record is confirmed on a card before it is saved. */
+  v2?: boolean
 }
 
 const json = (body: unknown, status = 200) =>
@@ -586,6 +588,15 @@ const ALL_PLAN_TOOLS = [
 ]
 // While DCA is off, its two tools are not offered to the planner: they cost ~170 tokens on every plan call and could only be refused.
 const PLAN_TOOLS = DCA_AVAILABLE ? ALL_PLAN_TOOLS : ALL_PLAN_TOOLS.filter(t => !['propose_dca', 'stop_dca'].includes(t.function.name))
+
+const SINKING_TOOL = fn('record_sinking_fund', 'Record or update money the user is saving for a KNOWN future cost (laptop, school fee, insurance). Not the emergency fund, not an investment.', {
+  name: { type: 'string', description: 'What it is for' },
+  target: { type: 'number', description: 'Amount needed, USD' },
+  saved: { type: 'number', description: 'Already saved for it, USD; 0 if none' },
+  due: { type: 'string', description: 'Month it is needed, YYYY-MM' },
+}, ['name', 'target', 'due'])
+
+const v2Note = () => `This app shows everything you record on a card the user confirms: say "please check the card below", never that it is saved. Today is ${new Date().toISOString().slice(0, 10)}. Money for a known future cost (laptop, fee, insurance) is a sinking fund: use record_sinking_fund; if the amount or month is missing, ask. It is separate from the emergency fund; if the emergency fund is not full, remind them of it first. When the user answers a small question from a lesson, say if it is right; if not, explain it another way. No scores.`
 
 const REPLY_TOOLS = [
   fn('web_search', 'Look up finance, markets, interest rates, exchange rates or recent news.', {
@@ -1558,6 +1569,13 @@ async function handleChat(context: { request: Request; env: Env }, apiKey: Keys,
       if (!SOLD.test(lastUserText) && !SAYS_NONE.test(lastUserText) && !/(?<!\p{L})(stopped|quit|lost|ended|no more|không còn|nghỉ|mất)(?!\p{L})/iu.test(lastUserText)) return 'Not removed: the user did not say it ended.' // lang-ok
       record(isIncome ? { op: 'remove_income', id: x.id } : { op: 'remove_expense', id: x.id }, `${x.name} removed`)
       done.push(`Removed ${x.name}.`)
+    } else if (name === 'record_sinking_fund') {
+      const title = String(a.name ?? '').trim().slice(0, 60)
+      const target = Number(a.target), saved = Math.max(0, Number(a.saved) || 0), due = String(a.due ?? '')
+      if (!body.v2 || !title || !(target > 0) || !/^\d{4}-(0[1-9]|1[0-2])$/.test(due)) return 'Not recorded: a sinking fund needs what it is for, the amount needed and the month (YYYY-MM). Ask for what is missing.'
+      const old = profile.sinking?.find(f => f.name.toLowerCase() === title.toLowerCase())
+      record({ op: 'set_sinking', fund: { id: old?.id ?? `s-${Date.now().toString(36)}`, name: title, target, saved, due, updatedAt: Date.now() } }, `saving for ${title}`)
+      done.push(`Put on the card: saving for ${title}, ${target} USD by ${due}, ${saved} saved.`)
     } else if (name === 'show_allocation' || name === 'show_cashflow') {
       if (!actions.some(x => x.type === name)) actions.push({ type: name })
       done.push(name === 'show_allocation' ? 'The allocation chart is shown (target by the MoonSafe framework vs now) right under this reply.' : 'The cash-flow card (income, spending, surplus, passive / spending) is shown right under this reply.')
@@ -1657,7 +1675,7 @@ async function handleChat(context: { request: Request; env: Env }, apiKey: Keys,
   // Every step must call a tool (tool_choice "required"); it sees each result, plus the fresh
   // listing after something was recorded, and ends with no_action. Repeats are refused.
   const stateText = () => `Profile and app state (real, latest; ids in brackets):\n${listing(profile, startBalance, prices, rate)}${evidence.excluded ? '\nSome amounts describe losses, quotes, other people or hypotheticals. They are not recordable personal balances. Ask if unclear.' : ''}`
-  const planMessages: Message[] = [{ role: 'system', content: PLAN_PROMPT + '\n' + TURN_POLICY }, ...messages.slice(-4), { role: 'system', content: `${scopeBrief(profile.planningScope)}\n${stateText()}${wishLine}` }]
+  const planMessages: Message[] = [{ role: 'system', content: PLAN_PROMPT + '\n' + TURN_POLICY }, ...(body.v2 ? [{ role: 'system' as const, content: v2Note() }] : []), ...messages.slice(-4), { role: 'system', content: `${scopeBrief(profile.planningScope)}\n${stateText()}${wishLine}` }]
   const seen = new Set<string>()
   // What the user told but could not be recorded yet (a home without its value, a debt payment without the total owed).
   const toAsk: string[] = []
@@ -1699,7 +1717,7 @@ async function handleChat(context: { request: Request; env: Env }, apiKey: Keys,
   // The answer to "which part first?" / "start with Crypto?" is a choice, not a fact to record: no planner call either (Hieu, 2026-10-28).
   const partChoice = appEvent ? null : detectPartChoice(lastUserText, assistantTexts[assistantTexts.length - 1] ?? '')
   for (let step = 1; step <= (appEvent || skipPlan || askingAmount || partChoice ? 0 : MAX_PLAN_STEPS); step++) {
-    const plan = await callModel(apiKey, { messages: planMessages, tools: PLAN_TOOLS, tool_choice: 'required', max_completion_tokens: 1500 }, meter)
+    const plan = await callModel(apiKey, { messages: planMessages, tools: body.v2 ? [...PLAN_TOOLS, SINKING_TOOL] : PLAN_TOOLS, tool_choice: 'required', max_completion_tokens: 1500 }, meter)
     if (plan instanceof Response) return plan
     planSteps = step
     meter.planSteps = step

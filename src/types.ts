@@ -89,6 +89,9 @@ export interface FinancialProfile {
   savingsAsked?: boolean
   /** The fund was full at least once: tabs and buying never lock again, only a warning. */
   fundWasFull?: boolean
+  /** V2: lessons already given (src/lib/lessons.ts), and lines of old values that were replaced. */
+  taught?: string[]
+  history?: string[]
   /** One active financial plan; household scope does not create shared wallet permissions. */
   planningScope?: 'individual' | 'household'
   age: number | null

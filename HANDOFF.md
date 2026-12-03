@@ -5,7 +5,7 @@ SPEC V2 (S0–S8): [docs/SPEC-V2.md](docs/SPEC-V2.md). Deploy and contracts: `AG
 
 ## 2026-12-03
 
-- **Onboarding (V2) built and deployed 2026-12-03** (modal, greeting, 4 questions with confirm cards, month table, Split locked, no relock + warning). Check: `bun scripts/onboard-check.ts`. Not tried logged in. Not done from the spec: chat edits through a confirm card + history of old numbers, ask age when the fund is full, just-in-time teaching, sinking funds in chat, knowledge page. Greeting approved:
+- **Onboarding (V2) built and deployed 2026-12-03** (modal, greeting, 4 questions with confirm cards, month table, Split locked, no relock + warning). Check: `bun scripts/onboard-check.ts`. Not tried logged in. Rest of the spec also built the same day (confirm card for chat edits + history, age card when full, four timed lessons, sinking funds via chat, knowledge page `src/kb/guide.ts`). Lesson and guide texts not yet reviewed by Hieu. Greeting approved:
 
   > Hi! I'm MoonSafe, your personal finance agent for Web3.
   >
