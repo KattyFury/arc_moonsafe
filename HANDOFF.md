@@ -3,6 +3,14 @@
 Current state as of 2026-11-07. Read `docs/CORE.md` first (the settled core, above any old spec).
 SPEC V2 (S0–S8): [docs/SPEC-V2.md](docs/SPEC-V2.md). Deploy and contracts: `AGENTS.md`, `README.md`. History: [docs/archive/handoff-through-2026-11-07.md](docs/archive/handoff-through-2026-11-07.md).
 
+## 2026-12-03
+
+- CORE section 11 added (sinking fund, visual cash flow, rebalancing, taught theory).
+- Built, V2 only (`VITE_V2=1`): sinking funds in "Edit cash flow", cash flow bars. tsc, V2 build and `bun scripts/sinking-check.ts` pass. Screens checked with sample data, not logged in. **Not deployed.**
+- Not done: agent records sinking funds in chat and teaches the new theory; desktop screenshot; Latch.
+- Hieu wants: moonsafe.app = V1, test.moonsafe.app = V2. Today moonsafe.app 302s to test, and test + v2 serve the same bundle. Domain change needs Hieu's OK.
+- Local folder is now `arc_moonsafe`; remote URL kept on the old repo name for now.
+
 ## V2 environment (2026-11-09)
 
 - https://v2.moonsafe.app = Pages project `moonsafe-v2`, own KV `USERDATA_V2` and D1 `moonsafe-ledger-v2`, noindex, not linked. Deploy: `node scripts/deploy-v2.mjs` (`--migrate` for D1; `V2_FACTORY` once deployed). It never touches moonsafe.app.

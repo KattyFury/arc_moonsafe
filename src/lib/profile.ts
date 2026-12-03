@@ -10,6 +10,7 @@ import {
   EMPTY_PROFILE, type AssetType, type Category, type Currency, type Debt, type DebtType, type Expense,
   type FinancialProfile, type Holding, type Income, type IncomeKind, type NearGoal,
 } from '../types'
+import { isMonth, type SinkingFund } from './sinking'
 
 export const DEBT_TYPES: DebtType[] = ['credit_card', 'consumer_loan', 'payday_loan', 'crypto_margin', 'mortgage', 'car_loan', 'business_loan', 'family_no_interest', 'family_interest', 'unknown']
 
@@ -115,6 +116,14 @@ function readFlow<T extends Income | Expense>(raw: unknown, kinds: string[], pre
   return { id: str(o.id) ?? newId(prefix), name: str(o.name) ?? (prefix === 'i' ? 'Income' : 'Spending'), monthly, currency: cur(o.currency), kind: o.kind, updatedAt: num(o.updatedAt) ?? now } as T
 }
 
+function readSinking(raw: unknown, now: number): SinkingFund | null {
+  if (!raw || typeof raw !== 'object') return null
+  const o = raw as Record<string, unknown>
+  const target = num(o.target)
+  if (target === null || target <= 0 || !isMonth(o.due)) return null
+  return { id: str(o.id) ?? newId('s'), name: str(o.name) ?? 'Goal', target, saved: num(o.saved) ?? 0, due: o.due, updatedAt: num(o.updatedAt) ?? now }
+}
+
 // Capped: a client could otherwise send a huge profile and make every model call carry it (security review 2026-10-29).
 const MAX_LIST = 60
 const list = <T>(v: unknown, read: (x: unknown) => T | null): T[] => Array.isArray(v) ? v.slice(0, MAX_LIST).map(read).filter((x): x is T => x !== null) : []
@@ -203,6 +212,7 @@ export function normalizeProfile(raw: Record<string, unknown> | null | undefined
     debtsComplete: raw.debtsComplete === true,
     incomes: list(raw.incomes, x => readFlow<Income>(x, ['active', 'passive', 'irregular'], 'i', now)),
     expenses: list(raw.expenses, x => readFlow<Expense>(x, ['fixed', 'variable'], 'e', now)),
+    ...(list(raw.sinking, x => readSinking(x, now)).length ? { sinking: list(raw.sinking, x => readSinking(x, now)) } : {}),
     ...(readNearGoal(raw.nearGoal) ? { nearGoal: readNearGoal(raw.nearGoal) } : {}),
     ...(raw.noNearGoal === true ? { noNearGoal: true } : {}),
     ...(raw.hasWindfalls === true ? { hasWindfalls: true } : {}),
@@ -225,7 +235,7 @@ function readNearGoal(raw: unknown): NearGoal | null {
 /** Something was ever told to the agent. */
 export const hasAnyData = (p: FinancialProfile | null | undefined): boolean =>
   !!p && (p.age !== null || p.ageDeclined || p.incomeStable !== null || p.dependents !== null || p.soleEarner !== null
-    || p.holdings.length > 0 || p.debts.length > 0 || p.debtsComplete || p.incomes.length > 0 || p.expenses.length > 0)
+    || p.holdings.length > 0 || p.debts.length > 0 || p.debtsComplete || p.incomes.length > 0 || p.expenses.length > 0 || !!p.sinking?.length)
 
 // ---- operations (what the agent's tools become) ---------------------------------------------
 
@@ -276,6 +286,8 @@ export type ProfileOp =
   | { op: 'remove_income'; id: string }
   | { op: 'set_expense'; expense: Expense }
   | { op: 'remove_expense'; id: string }
+  | { op: 'set_sinking'; fund: SinkingFund }
+  | { op: 'remove_sinking'; id: string }
 
 const upsert = <T extends { id: string }>(arr: T[], item: T): T[] => arr.some(x => x.id === item.id) ? arr.map(x => x.id === item.id ? item : x) : [...arr, item]
 
@@ -295,6 +307,8 @@ export function applyOps(p: FinancialProfile, ops: ProfileOp[], now = Date.now()
       case 'remove_income': out.incomes = out.incomes.filter(x => x.id !== o.id); break
       case 'set_expense': out.expenses = upsert(out.expenses, o.expense); break
       case 'remove_expense': out.expenses = out.expenses.filter(x => x.id !== o.id); break
+      case 'set_sinking': out.sinking = upsert(out.sinking ?? [], o.fund); break
+      case 'remove_sinking': out.sinking = (out.sinking ?? []).filter(x => x.id !== o.id); break
     }
   }
   return out

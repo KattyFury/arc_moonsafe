@@ -79,6 +79,8 @@ export interface Expense { id: string; name: string; monthly: number; currency: 
  */
 export interface FinancialProfile {
   v: 2
+  /** Money set aside for known expenses (CORE section 11). Tracking only. */
+  sinking?: SinkingFund[]
   /** One active financial plan; household scope does not create shared wallet permissions. */
   planningScope?: 'individual' | 'household'
   age: number | null
@@ -109,6 +111,9 @@ export interface FinancialProfile {
   insured?: boolean | null
   savedAt?: number
 }
+
+export type { SinkingFund } from './lib/sinking'
+import type { SinkingFund } from './lib/sinking'
 
 export interface NearGoal {
   name: string

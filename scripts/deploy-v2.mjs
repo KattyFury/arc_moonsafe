@@ -17,7 +17,7 @@ for (const name of ['CLOUDFLARE_API_TOKEN', 'CLOUDFLARE_ACCOUNT_ID']) {
 }
 if (!process.env.V2_FACTORY) console.log('V2_FACTORY not set: the app build still points at the V1 factory.')
 
-const env = { ...process.env, VITE_NETWORK: 'mainnet', VITE_FACTORY_ADDRESS: factory }
+const env = { ...process.env, VITE_NETWORK: 'mainnet', VITE_V2: '1', VITE_FACTORY_ADDRESS: factory }
 delete env.VITE_PRIVY_APP_ID
 delete env.VITE_CIRBTC_ADDRESS
 

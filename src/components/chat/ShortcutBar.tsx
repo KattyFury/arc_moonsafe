@@ -14,11 +14,14 @@ import {
   editableHoldings, editsQuantity, infoOp, lineAmount, monthLines, partOf, removeHoldingOp, removeLineOp, shortcutsFor, splitOp,
   type AssetChoice, type DebtFields, type InfoKey, type MonthLine, type Part, type ShortcutId,
 } from '@/lib/shortcuts'
+import { newId } from '@/lib/profile'
+import { isMonth, monthlyNeed, type SinkingFund } from '@/lib/sinking'
 import type { Debt, Holding } from '@/types'
 import { Btn } from '@/components/ui/kit'
 
 const ICONS: Record<ShortcutId, LucideIcon> = { split: Wallet, flow: Waves, info: Users }
 const PARTS = ['safe', 'traditional', 'crypto'] as const
+const V2 = import.meta.env.VITE_V2 === '1'
 
 type Step =
   | { s: 'split' }
@@ -30,6 +33,7 @@ type Step =
   | { s: 'line'; line: MonthLine }
   | { s: 'newLine'; kind: 'income' | 'expense' }
   | { s: 'debt'; debt: Debt | null }
+  | { s: 'goal'; fund: SinkingFund | null }
   | { s: 'info' }
   | { s: 'infoEdit'; key: InfoKey }
   | { s: 'confirm'; text: string; ops: ProfileOp[]; note: string; back: Step }
@@ -154,6 +158,11 @@ export function ShortcutBar({ disabled, onSaved }: {
       {group('Income a month', 'income', <Add label="Add income" onClick={() => go({ s: 'newLine', kind: 'income' })} />)}
       {group('Spending a month', 'expense', <Add label="Add spending" onClick={() => go({ s: 'newLine', kind: 'expense' })} />)}
       {group('Debts, still owed', 'debt', <Add label="Add a debt" onClick={() => { setRate(''); setMonthly(''); go({ s: 'debt', debt: null }) }} />)}
+      {V2 && <div className="flex flex-col">
+        <Group>Saving for a known expense</Group>
+        {(p?.sinking ?? []).map(f => <Line key={f.id} label={f.name} sub={`Due ${f.due}`} value={`${moneyUsd(f.saved)} / ${moneyUsd(f.target)}`} onClick={() => { go({ s: 'goal', fund: f }, String(f.target)); setMonthly(String(f.saved)); setRate(f.due) }} />)}
+        <Add label="Add a goal" onClick={() => { setMonthly(''); setRate(''); go({ s: 'goal', fund: null }) }} />
+      </div>}
     </Panel>
   } else if (step?.s === 'line') {
     const l = step.line
@@ -185,6 +194,24 @@ export function ShortcutBar({ disabled, onSaved }: {
       <Amount value={monthly} onChange={setMonthly} label={`Paid a month, in ${c === 'VND' ? 'VND' : 'USD'}`} />
       <Btn size="sm" disabled={!ok} onClick={() => confirm(text, [d ? editDebtOp(d, f) : addDebtOp(name, f)], `Saved: ${text}.`, step)}>Save</Btn>
       {d && <Btn size="sm" variant="outline" onClick={() => confirm(`${d.name} is paid off`, [removeLineOp({ kind: 'debt', item: d })], `Saved: ${d.name} is paid off.`, step)}>Paid off</Btn>}
+    </Panel>
+  } else if (step?.s === 'goal') {
+    // The shared fields hold: amount = needed, monthly = saved so far, rate = due month.
+    const g = step.fund
+    const saved = monthly.trim() === '' ? 0 : parseAmount(monthly)
+    const ok = valid && saved !== null && saved >= 0 && isMonth(rate)
+    const next: SinkingFund = { id: g?.id ?? newId('s'), name: g?.name ?? (name.trim() || 'Goal'), target: n ?? 0, saved: saved ?? 0, due: rate, updatedAt: Date.now() }
+    const text = ok ? `${next.name}: ${moneyUsd(next.saved)} of ${moneyUsd(next.target)}, due ${next.due}, ${moneyUsd(monthlyNeed(next))} a month` : ''
+    body = <Panel title={g ? g.name : 'Add a goal'} hint="Money for something you know is coming. It does not count toward your emergency fund." onBack={() => setStep({ s: 'flow' })} onClose={close}>
+      {!g && <Text value={name} onChange={setName} label="What is it" />}
+      <Amount value={amount} onChange={setAmount} label="Amount needed, in USD" />
+      <Amount value={monthly} onChange={setMonthly} label="Saved so far, in USD" />
+      <label className="flex flex-col gap-2">
+        <span className="text-[14px] leading-5 font-semibold" style={{ color: 'var(--subtle)' }}>Needed by</span>
+        <input type="month" value={rate} onChange={e => setRate(e.target.value)} className={FIELD} style={{ color: 'var(--ink)' }} />
+      </label>
+      <Btn size="sm" disabled={!ok} onClick={() => confirm(text, [{ op: 'set_sinking', fund: next }], `Saved: ${text}.`, step)}>Save</Btn>
+      {g && <Btn size="sm" variant="outline" onClick={() => confirm(`Remove ${g.name}`, [{ op: 'remove_sinking', id: g.id }], `Removed: ${g.name}.`, step)}>Remove</Btn>}
     </Panel>
   } else if (step?.s === 'info') {
     const yn = (v: boolean | null | undefined) => v === true ? 'Yes' : v === false ? 'No' : 'Not told'
