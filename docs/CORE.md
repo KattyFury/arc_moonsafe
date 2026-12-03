@@ -127,7 +127,7 @@ Bỏ chữ "người giữ quỹ" và "người tư vấn" của V1.
 - Một tháng: tiền vào, chi tiêu, trả nợ, từng quỹ định trước, còn lại; mỗi dòng một thanh.
 - Còn lại = tiền vào − chi tiêu − trả nợ − quỹ định trước. Âm thì dòng đỏ, ghi số thiếu mỗi tháng.
 - Số tháng để đầy quỹ dự phòng = còn thiếu / còn lại (giả định dồn hết vào quỹ). Còn lại ≤ 0 thì không ước tính.
-- Thu nhập không đều: dùng con số trung bình (tổng 12 tháng gần nhất / 12, tính cả tháng bằng 0).
+- Thu nhập không đều: dùng con số trung bình người dùng tự khai, tính trên bao nhiêu tháng cũng được (vài tháng, 4, 6...). Họ kể từng tháng thì agent tính giúp; không ép đủ 12 tháng.
 - % ở đây là phần của thu nhập tháng, không đổi luật "không %" của 3 thanh ở mục 4.
 
 **Tái cân bằng:** được giải thích khi người dùng hỏi, kể cả việc nó có thể cần bán. Không bao giờ bảo "bán" hay "mua"; màn tỷ lệ giữ nguyên.
