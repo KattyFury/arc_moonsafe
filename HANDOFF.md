@@ -5,6 +5,20 @@ SPEC V2 (S0–S8): [docs/SPEC-V2.md](docs/SPEC-V2.md). Deploy and contracts: `AG
 
 ## 2026-12-03
 
+- **Onboarding (V2), not coded yet.** Mockup: Desktop `moonsafe-onboarding-mockup.png`. Modal copy (legal-leaning draft) awaits approval. Greeting approved:
+
+  > Hi! I'm MoonSafe, your personal finance agent for Web3.
+  >
+  > **MoonSafe** helps you build a money base before you invest: an emergency fund kept onchain, in a vault only you can withdraw from. Once it's full, you plan how to split the rest.
+  >
+  > **What I do:**
+  > - **Teach you:** each idea in plain words, right when you need it, with your own numbers
+  > - **Plan with you:** your emergency fund target, which debt to pay first, saving for big expenses, then how to split your money
+  >
+  > You make every decision. I never tell you what to buy or sell.
+  >
+  > Let's start with 4 short questions. **1 of 4:** how much do you spend in a usual month? Don't count debt payments.
+
 - **AI (2026-12-03): Claude Haiku only; OpenAI removed. Live on moonsafe.app (deployment d9c7ca39), `OPENAI_API_KEY` secret deleted from `moonsafe`.** Not yet tested with a real chat message. V2 still needs the `ANTHROPIC_API_KEY` secret (Desktop `moonsafe-v2-key.cmd`, run by Hieu; it also redeploys V2). Old eval scripts may still pass an OpenAI key.
 - **Spec agreed with Claude Chat: [docs/SPEC-2026-12-03.md](docs/SPEC-2026-12-03.md)** (build on V2, only what it says). Not built yet.
 - **Latch (spec section 7): parked, an option to consider later.** It is a proxy (user chat would pass through it); price and data policy unchecked. Alternative: prepaid + hard spend limit at the AI provider.
