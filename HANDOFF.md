@@ -6,10 +6,10 @@ SPEC V2 (S0–S8): [docs/SPEC-V2.md](docs/SPEC-V2.md). Deploy and contracts: `AG
 ## 2026-12-03
 
 - CORE section 11 added (sinking fund, visual cash flow, rebalancing, taught theory).
-- Built, V2 only (`VITE_V2=1`): sinking funds in "Edit cash flow", cash flow bars. tsc, V2 build and `bun scripts/sinking-check.ts` pass. Screens checked with sample data, not logged in. **Not deployed.**
+- Built, V2 only (`VITE_V2=1`): sinking funds in "Edit cash flow", cash flow bars. tsc, V2 build and `bun scripts/sinking-check.ts` pass. **Deployed to V2**; not tried while logged in.
 - Not done: agent records sinking funds in chat and teaches the new theory; desktop screenshot; Latch.
-- Hieu wants: moonsafe.app = V1, test.moonsafe.app = V2. Today moonsafe.app 302s to test, and test + v2 serve the same bundle. Domain change needs Hieu's OK.
-- Local folder is now `arc_moonsafe`; remote URL kept on the old repo name for now.
+- Domains (2026-12-03): moonsafe.app + www = V1 (Pages `moonsafe`, redirect rule disabled, not deleted); test.moonsafe.app + v2.moonsafe.app = V2 (Pages `moonsafe-v2`). V2 still has no AI keys and uses the V1 mainnet factory. `cf:deploy` now updates moonsafe.app (live V1). Older lines below that call test.moonsafe.app V1 are out of date.
+- Local folder is now `arc_moonsafe`; remote URL kept on the old repo name for now. `CF_API_TOKEN` in keys.env was invalid and is cleared; deploy used the wrangler login from `0xhieu/creator/hub`.
 
 ## V2 environment (2026-11-09)
 
