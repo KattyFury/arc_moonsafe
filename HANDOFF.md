@@ -5,9 +5,11 @@ SPEC V2 (S0–S8): [docs/SPEC-V2.md](docs/SPEC-V2.md). Deploy and contracts: `AG
 
 ## 2026-12-03
 
+- **Spec agreed with Claude Chat: [docs/SPEC-2026-12-03.md](docs/SPEC-2026-12-03.md)** (build on V2, only what it says). Not built yet.
+- **Latch (spec section 7): parked, an option to consider later.** It is a proxy (user chat would pass through it); price and data policy unchecked. Alternative: prepaid + hard spend limit at the AI provider.
 - CORE section 11 added (sinking fund, visual cash flow, rebalancing, taught theory).
 - Built, V2 only (`VITE_V2=1`): sinking funds in "Edit cash flow", cash flow bars. tsc, V2 build and `bun scripts/sinking-check.ts` pass. **Deployed to V2**; not tried while logged in.
-- Not done: agent records sinking funds in chat and teaches the new theory; desktop screenshot; Latch.
+- Not done: agent records sinking funds in chat and teaches the new theory; desktop screenshot.
 - Domains (2026-12-03): moonsafe.app + www = V1 (Pages `moonsafe`, redirect rule disabled, not deleted); test.moonsafe.app + v2.moonsafe.app = V2 (Pages `moonsafe-v2`). V2 still has no AI keys and uses the V1 mainnet factory. `cf:deploy` now updates moonsafe.app (live V1). Older lines below that call test.moonsafe.app V1 are out of date.
 - Local folder is now `arc_moonsafe`; remote URL kept on the old repo name for now. `CF_API_TOKEN` in keys.env was invalid and is cleared; deploy used the wrangler login from `0xhieu/creator/hub`.
 
