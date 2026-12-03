@@ -1,22 +1,13 @@
 /**
- * The model call for the agent: OpenAI first, Claude as the standby (Hieu, 2026-10-28: primary = OpenAI mini, standby = the
- * cheapest Claude; it replaces the Gemini standby of 2026-10-27, whose free key allowed only 5 requests a minute).
- * The agent speaks the OpenAI chat format; for Claude the request is translated to the Messages API (official SDK
- * @anthropic-ai/sdk) and the answer translated back, so the agent's prompts, tools and checks are the same for both.
- *
- * Falls back to Claude when OpenAI cannot answer for a reason that is not our request's fault: bad or revoked key (401/403),
- * no credit (402, 429), rate limit (429), a server error (5xx) or no connection. A request that OpenAI rejects as invalid
- * (400) is NOT retried elsewhere. Once a request has moved to Claude it stays there, and after "no credit" OpenAI is
- * skipped for a few minutes so each message does not pay a failed call first.
- *
- * Claude runs with thinking off (as reasoning_effort 'none' on OpenAI), so no thinking blocks ever enter the history.
+ * The model call for the agent: Claude only (Hieu, 2026-12-03: OpenAI removed, its free tokens require sharing user data).
+ * The agent still builds requests in the chat-completions shape it was written in; here they are translated to the Claude
+ * Messages API (official SDK @anthropic-ai/sdk) and the answer translated back. Thinking is off.
  */
 
 import Anthropic from '@anthropic-ai/sdk'
 import type { Meter } from './budget'
 
 export interface Keys {
-  openai?: string
   claude?: string
   claudeModel: string
 }
@@ -29,15 +20,9 @@ export interface Completion {
 
 /** The cheapest Claude model ($0.10 / $0.50 per million tokens, 2026-10). */
 export const DEFAULT_CLAUDE_MODEL = 'claude-haiku-5-5'
-const OPENAI_URL = 'https://api.openai.com/v1/chat/completions'
-/** After a key or credit problem on OpenAI, skip it for this long (per worker instance). */
-const OPENAI_PAUSE_MS = 5 * 60_000
-let openaiPausedUntil = 0
 
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
-
-const fallbackWorthy = (status: number) => status === 401 || status === 402 || status === 403 || status === 429 || status >= 500
 
 interface OpenAiMessage { role: string; content?: string | null; tool_calls?: ToolCall[]; tool_call_id?: string }
 interface OpenAiTool { function: { name: string; description?: string; parameters?: Record<string, unknown> } }
@@ -95,7 +80,7 @@ function forClaude(body: Record<string, unknown>, model: string): Anthropic.Mess
   return params
 }
 
-/** Claude's answer in the OpenAI shape the agent reads. */
+/** Claude's answer in the chat-completions shape the agent reads. */
 function fromClaude(msg: Anthropic.Message): Completion {
   const content = msg.content.filter((b): b is Anthropic.TextBlock => b.type === 'text').map(b => b.text).join('')
   const calls = msg.content.filter((b): b is Anthropic.ToolUseBlock => b.type === 'tool_use')
@@ -105,13 +90,6 @@ function fromClaude(msg: Anthropic.Message): Completion {
     choices: [{ message: { role: 'assistant', content: content || null, ...(calls.length ? { tool_calls: calls } : {}) } }],
     usage: { prompt_tokens: u.input_tokens + (u.cache_read_input_tokens ?? 0) + (u.cache_creation_input_tokens ?? 0), completion_tokens: u.output_tokens },
   }
-}
-
-function openAiFailure(status: number, err: string): Response {
-  if (status === 401) return json({ error: 'invalid OpenAI key' }, 502)
-  if (status === 429 && /insufficient_quota/.test(err)) return json({ error: 'the OpenAI account is out of credit' }, 502)
-  if (status === 429) return json({ error: 'OpenAI is rate limiting, try again in a few minutes' }, 502)
-  return json({ error: `OpenAI error ${status}` }, 502)
 }
 
 function count(c: Completion, meter: Meter): Completion {
@@ -134,7 +112,7 @@ async function callClaude(keys: Keys, body: Record<string, unknown>, meter: Mete
     const msg = await client.messages.create(forClaude(body, keys.claudeModel))
     if (msg.stop_reason === 'refusal') {
       console.error('Claude refused:', msg.stop_details?.category ?? 'no category')
-      return json({ error: 'the standby AI declined this message' }, 502)
+      return json({ error: 'the AI declined this message' }, 502)
     }
     console.log(`provider=claude model=${keys.claudeModel}`)
     return count(fromClaude(msg), meter)
@@ -144,28 +122,14 @@ async function callClaude(keys: Keys, body: Record<string, unknown>, meter: Mete
       if (e.status === 401) return json({ error: 'invalid Claude key' }, 502)
       if (e.status === 402 || /credit balance/i.test(e.message)) return json({ error: 'the Claude account is out of credit' }, 502)
       if (e.status === 429 || e.status === 529) return json({ error: 'the AI is busy right now, try again in a minute' }, 502)
-      return json({ error: `standby AI error ${e.status ?? ''}`.trim() }, 502)
+      return json({ error: `AI error ${e.status ?? ''}`.trim() }, 502)
     }
     console.error('Claude network error:', (e as Error).message)
-    return json({ error: 'the standby AI cannot be reached' }, 502)
+    return json({ error: 'the AI cannot be reached' }, 502)
   }
 }
 
 export async function callModel(keys: Keys, body: Record<string, unknown>, meter: Meter): Promise<Completion | Response> {
-  if (!keys.openai && !keys.claude) return json({ error: 'The agent has no AI key configured' }, 503)
-  if (meter.provider === 'claude' || !keys.openai || Date.now() < openaiPausedUntil) {
-    return keys.claude ? callClaude(keys, body, meter) : openAiFailure(401, '')
-  }
-  try {
-    const res = await fetch(OPENAI_URL, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${keys.openai}` }, body: JSON.stringify(body) })
-    if (res.ok) return count(await res.json() as Completion, meter)
-    const err = await res.text()
-    console.error('OpenAI error:', res.status, err.slice(0, 300))
-    if (!keys.claude || !fallbackWorthy(res.status)) return openAiFailure(res.status, err)
-    if (res.status === 401 || res.status === 402 || res.status === 403 || /insufficient_quota/.test(err)) openaiPausedUntil = Date.now() + OPENAI_PAUSE_MS
-  } catch (e) {
-    console.error('OpenAI network error:', (e as Error).message)
-    if (!keys.claude) return json({ error: 'OpenAI cannot be reached' }, 502)
-  }
+  if (!keys.claude) return json({ error: 'The agent has no AI key configured' }, 503)
   return callClaude(keys, body, meter)
 }

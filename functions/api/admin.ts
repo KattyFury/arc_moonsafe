@@ -8,7 +8,7 @@
  *   GET  ?op=log                  the audit log, newest first
  *   POST {op:'config', patch}     change settings (functions/_lib/config.ts)
  *   POST {op:'user', id, action}  grant_power {messages} | reset_today | block | unblock | delete_data {confirm:true}
- *   POST {op:'test-providers'}    ask OpenAI and Claude to list their models (a free call: no tokens are spent)
+ *   POST {op:'test-providers'}    ask Claude to list its models (a free call: no tokens are spent)
  *
  * Secrets are never returned: only whether a key exists. Keys themselves are changed in Cloudflare (Pages secrets).
  */
@@ -23,7 +23,6 @@ import { readStats } from '../_lib/stats'
 import { DEFAULT_CLAUDE_MODEL } from '../_lib/llm'
 
 interface Env extends AdminEnv, PowerEnv {
-  OPENAI_API_KEY?: string
   ANTHROPIC_API_KEY?: string
   CLAUDE_MODEL?: string
 }
@@ -68,7 +67,7 @@ export async function onRequestGet({ request, env }: { request: Request; env: En
       admin: who.address,
       stats: await readStats(env, 7),
       config: cfg,
-      providers: { openai: !!env.OPENAI_API_KEY, claude: !!env.ANTHROPIC_API_KEY, claudeModel: env.CLAUDE_MODEL || DEFAULT_CLAUDE_MODEL },
+      providers: { claude: !!env.ANTHROPIC_API_KEY, claudeModel: env.CLAUDE_MODEL || DEFAULT_CLAUDE_MODEL },
       limits: {
         freeTurnsPerDay: n(eff.FREE_TURNS_PER_DAY, DEFAULT_FREE), ownerTurnsPerDay: n(eff.OWNER_TURNS_PER_DAY, DEFAULT_OWNER),
         userTokenBudget: n(eff.USER_DAILY_TOKEN_BUDGET, DEFAULT_USER), dailyTokenBudget: n(eff.DAILY_TOKEN_BUDGET, DEFAULT_ALL),
@@ -116,10 +115,9 @@ export async function onRequestPost({ request, env }: { request: Request; env: E
       try { const r = await fetch(url, { headers }); return { ok: r.ok, status: r.status } } catch { return { ok: false, status: 0 } }
     }
     const result = {
-      openai: env.OPENAI_API_KEY ? await probe('https://api.openai.com/v1/models', { Authorization: `Bearer ${env.OPENAI_API_KEY}` }) : null,
       claude: env.ANTHROPIC_API_KEY ? await probe('https://api.anthropic.com/v1/models', { 'x-api-key': env.ANTHROPIC_API_KEY, 'anthropic-version': '2023-06-01' }) : null,
     }
-    await audit(env, who.address, 'test-providers', { openai: result.openai?.status ?? 'no key', claude: result.claude?.status ?? 'no key' })
+    await audit(env, who.address, 'test-providers', { claude: result.claude?.status ?? 'no key' })
     return json(result)
   }
 

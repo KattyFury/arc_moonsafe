@@ -1,16 +1,16 @@
-// Cloudflare Pages Function — MoonSafe agent (OpenAI), every app operation is a tool.
-// OPENAI_API_KEY is in Cloudflare environment variables (never in client bundle).
+// Cloudflare Pages Function — MoonSafe agent (Claude), every app operation is a tool.
+// ANTHROPIC_API_KEY is in Cloudflare environment variables (never in client bundle).
 //
 // Framework: docs/archive/SPEC-FRAMEWORK-2026-10-25.md, as data in src/kb (moonsafe-kb.json + kb.ts).
 // Numbers: src/lib/allocation.ts computeBalance, the same code the app's screens and buy lock use.
 //
 // Each user message runs two stages:
-// 1. PLAN (gpt-5.4-mini since 2026-10-27, tool_choice "required", at most 10 steps): the tools of spec 10 (profile,
+// 1. PLAN (tool_choice "required", at most 10 steps): the tools of spec 10 (profile,
 //    holdings, move, debts, incomes, expenses, charts, cards). Recording tools become ProfileOps
 //    (src/lib/profile.ts) that the app applies; each is checked first (numbers must be in the
 //    user's words, values converted to quantities at live prices…). Letting gpt-4o-mini decide on
 //    its own called a tool 0/8 times (measured 2026-10-22), hence "required" + no_action.
-// 2. REPLY (gpt-5.4-mini): talks to the user from the figures, the matching situation patterns
+// 2. REPLY: talks to the user from the figures, the matching situation patterns
 //    (kb.ts matchPatterns → patternBrief) and what PLAN did; rewritten at most 3 times when a
 //    check fails (amounts not in the figures, never_say phrases, two questions, length…).
 // The app performs the returned actions (cards, screens); the user always signs in their own wallet.
@@ -29,7 +29,7 @@ import { assertions, currentValuation, investedBasis, interestRateEvidence, pass
 import { dependentEvidence, householdDefault, incomeUpdate, profileAgeAllowed, scopeBrief, scopeChoice, scopeQuestion } from '../../src/lib/planningScope'
 import { privyUserId } from '../_lib/privyAuth'
 import { addUsage, overBudget, type Meter } from '../_lib/budget'
-import { callModel as openai, DEFAULT_CLAUDE_MODEL, type Keys, type ToolCall } from '../_lib/llm'
+import { callModel, DEFAULT_CLAUDE_MODEL, type Keys, type ToolCall } from '../_lib/llm'
 import { DEFAULT_FREE, powerState, takeTurn, type PowerEnv } from '../_lib/quota'
 import { POWER_PER_PURCHASE } from '../../src/lib/power'
 import { recordStats } from '../_lib/stats'
@@ -49,8 +49,6 @@ import type { AssetType, Currency, Debt, DebtType, Expense, FinancialProfile, Ho
 
 interface Env extends PowerEnv {
   LOCAL_DEV?: string // '1' only in the offline scripts: lets the chat run without the KV binding
-  OPENAI_API_KEY?: string
-  /** Standby model, used when OpenAI cannot answer (functions/_lib/llm.ts). */
   ANTHROPIC_API_KEY?: string
   CLAUDE_MODEL?: string
   PRIVY_APP_ID?: string
@@ -349,9 +347,6 @@ function ungrounded(reply: string, sources: string[]): string[] {
   }
   return out
 }
-
-// One model for both stages (Hieu, 2026-10-27): gpt-4o-mini as planner dropped items from a message that listed several ("1000$ in the bank", a salary).
-const MODEL = 'gpt-5.4-mini'
 
 const REPLY_PROMPT = `You are MoonSafe's personal finance EDUCATOR and ADVISOR for Web3 users. Many have never managed their money or heard of personal finance: you teach the idea in plain words, then advise on their own numbers. You ask one question at a time to understand their money, record what they tell you, and prepare cards for them to sign when useful. You never push them to buy or sell; they decide.
 
@@ -867,9 +862,9 @@ const MAX_BODY_CHARS = 64_000
 const MAX_MESSAGE_CHARS = 2_000
 
 export async function onRequestPost(context: { request: Request; env: Env }): Promise<Response> {
-  const apiKey: Keys = { openai: context.env.OPENAI_API_KEY, claude: context.env.ANTHROPIC_API_KEY, claudeModel: context.env.CLAUDE_MODEL || DEFAULT_CLAUDE_MODEL }
-  if (!apiKey.openai && !apiKey.claude) return json({ error: 'The agent has no AI key configured' }, 503)
-  // Signed-in users only, so nobody else can spend the OpenAI credit.
+  const apiKey: Keys = { claude: context.env.ANTHROPIC_API_KEY, claudeModel: context.env.CLAUDE_MODEL || DEFAULT_CLAUDE_MODEL }
+  if (!apiKey.claude) return json({ error: 'The agent has no AI key configured' }, 503)
+  // Signed-in users only, so nobody else can spend the AI credit.
   const userId = await privyUserId(context.request, context.env)
   if (!userId) return json({ error: 'Please sign in again' }, 401)
 
@@ -893,7 +888,6 @@ export async function onRequestPost(context: { request: Request; env: Env }): Pr
   const cfg = await getConfig(context.env)
   if (!cfg.chatEnabled) return json({ error: cfg.notice || 'The agent is paused for a moment. Please try again later.', code: 'paused' }, 503)
   if (await isBlocked(context.env, userId)) return json({ error: 'This account is paused. Please contact MoonSafe.', code: 'blocked' }, 403)
-  if (cfg.primaryProvider === 'claude' && apiKey.claude) meter0.provider = 'claude'
   context = { ...context, env: effectiveEnv(context.env, cfg) }
 
   // A safety valve on tokens (functions/_lib/budget.ts) and the user's daily "AI power" (functions/_lib/quota.ts).
@@ -1702,7 +1696,7 @@ async function handleChat(context: { request: Request; env: Env }, apiKey: Keys,
   // The answer to "which part first?" / "start with Crypto?" is a choice, not a fact to record: no planner call either (Hieu, 2026-10-28).
   const partChoice = appEvent ? null : detectPartChoice(lastUserText, assistantTexts[assistantTexts.length - 1] ?? '')
   for (let step = 1; step <= (appEvent || skipPlan || askingAmount || partChoice ? 0 : MAX_PLAN_STEPS); step++) {
-    const plan = await openai(apiKey, { model: MODEL, messages: planMessages, tools: PLAN_TOOLS, tool_choice: 'required', max_completion_tokens: 1500, reasoning_effort: 'none' }, meter)
+    const plan = await callModel(apiKey, { messages: planMessages, tools: PLAN_TOOLS, tool_choice: 'required', max_completion_tokens: 1500 }, meter)
     if (plan instanceof Response) return plan
     planSteps = step
     meter.planSteps = step
@@ -2105,7 +2099,7 @@ ${pendingNote}` : '') : (vi
   for (let round = 1; round <= 4; round++) {
     // gpt-5.4-mini replies like an advisor (reasons tied to the user's numbers); gpt-4o-mini read as orders (Hieu, 2026-10-27, 3 test rounds).
     // Function tools need reasoning_effort 'none' on chat/completions.
-    const reply = await openai(apiKey, { model: MODEL, messages: replyMessages, tools: REPLY_TOOLS, tool_choice: round >= 3 ? 'none' : 'auto', max_completion_tokens: 1200, reasoning_effort: 'none' }, meter)
+    const reply = await callModel(apiKey, { messages: replyMessages, tools: REPLY_TOOLS, tool_choice: round >= 3 ? 'none' : 'auto', max_completion_tokens: 1200 }, meter)
     if (reply instanceof Response) {
       if (lastDraft) return json({ content: (responseProblems(lastDraft, policy.answerFirst, fundTargetUnknown, vi, investingLocked).length || (!actions.length && CLAIMS_ACTION.test(lastDraft))) ? unreliableReply() : withPendingNote(fixDollars(lastDraft)), ops, dcaStop, actions })
       return reply

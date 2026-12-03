@@ -57,7 +57,7 @@ Next vault version (after the hackathon): withdrawing needs **two separate keys,
 - **Contracts:** Solidity, Foundry, OpenZeppelin. 322 tests, including fuzz and invariant tests.
 - **App:** React, Vite, Tailwind, wagmi and viem, Privy (email, Google or wallet login).
 - **Swap:** Circle App Kit (USDC to cirBTC).
-- **Backend:** Cloudflare Pages Functions, KV and D1. The advisor runs on OpenAI gpt-5.4-mini with Claude Haiku as fallback; every figure in a plan is computed in code, not by the model.
+- **Backend:** Cloudflare Pages Functions, KV and D1. The advisor runs on Claude Haiku; every figure in a plan is computed in code, not by the model.
 
 ## Run it
 

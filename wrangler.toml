@@ -1,6 +1,6 @@
 # Cloudflare Pages project "moonsafe": static site (dist) + Pages Functions (functions/).
 # Deploy: VITE_NETWORK=mainnet VITE_FACTORY_ADDRESS=<factory> bun run cf:deploy (pushing to GitHub does NOT deploy). moonsafe.app is MAINNET since 2026-10-29.
-# Mirrors the project's dashboard settings; secrets (OPENAI_API_KEY) stay in Cloudflare.
+# Mirrors the project's dashboard settings; secrets (ANTHROPIC_API_KEY) stay in Cloudflare.
 name = "moonsafe"
 pages_build_output_dir = "dist"
 compatibility_date = "2025-01-01"

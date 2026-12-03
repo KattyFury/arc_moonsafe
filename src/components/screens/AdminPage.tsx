@@ -21,10 +21,10 @@ const readProof = (): Proof | null => {
 }
 
 interface Day { day: string; turns: number; events: number; failed: number; modelCalls: number; planSteps: number; rewrites: number; promptTokens: number; completionTokens: number; cachedTokens: number; standbyTurns: number; [k: string]: unknown }
-interface Config { chatEnabled: boolean; cardsEnabled: boolean; notice: string; freeTurnsPerDay: number | null; ownerTurnsPerDay: number | null; userTokenBudget: number | null; dailyTokenBudget: number | null; primaryProvider: 'openai' | 'claude' }
+interface Config { chatEnabled: boolean; cardsEnabled: boolean; notice: string; freeTurnsPerDay: number | null; ownerTurnsPerDay: number | null; userTokenBudget: number | null; dailyTokenBudget: number | null }
 interface Overview {
   admin: string; stats: Day[]; config: Config; adminWallets: string[]; tokensToday: number
-  providers: { openai: boolean; claude: boolean; claudeModel: string }
+  providers: { claude: boolean; claudeModel: string }
   limits: { freeTurnsPerDay: number; ownerTurnsPerDay: number; userTokenBudget: number; dailyTokenBudget: number }
 }
 interface UserRow { id: string; updatedAt: number; holdings: number; debts: number; messages: number; age: number | null }
@@ -293,12 +293,6 @@ export function SettingsTab({ api }: { api: Api }) {
         {num('userTokenBudget', 'Tokens per account per day', data.limits.userTokenBudget)}
         {num('dailyTokenBudget', 'Tokens for everyone per day', data.limits.dailyTokenBudget)}
       </div>
-      <label className="flex flex-col gap-2">
-        <span className="text-[14px] font-semibold" style={{ color: 'var(--subtle)' }}>Which AI answers first</span>
-        <select value={draft.primaryProvider} onChange={e => set('primaryProvider', e.target.value as Config['primaryProvider'])} className="h-12 px-4 rounded-2xl border text-[16px] bg-white" style={{ borderColor: 'var(--border)' }}>
-          <option value="openai">OpenAI (Claude is the standby)</option><option value="claude">Claude (needs the Claude key)</option>
-        </select>
-      </label>
       <div className="flex items-center gap-4">
         <AB onClick={() => { void api<{ config: Config }>('', { body: { op: 'config', patch: draft } }).then(r => { setDraft(r.config); setSaved('Saved') }).catch(e => setSaved(e instanceof Error ? e.message : String(e))) }}>Save settings</AB>
         {saved && <span className="text-[14px]" style={{ color: 'var(--subtle)' }}>{saved}</span>}
@@ -310,7 +304,7 @@ export function SettingsTab({ api }: { api: Api }) {
 
 export function KeysTab({ api }: { api: Api }) {
   const { data, error } = useLoad<Overview>(api, '?op=overview')
-  const [test, setTest] = useState<{ openai: { ok: boolean; status: number } | null; claude: { ok: boolean; status: number } | null } | null>(null)
+  const [test, setTest] = useState<{ claude: { ok: boolean; status: number } | null } | null>(null)
   const [testing, setTesting] = useState(false)
   if (error) return <Notice tone="danger" title="Could not load">{error}</Notice>
   if (!data) return <Spinner label="Loading…" />
@@ -323,10 +317,9 @@ export function KeysTab({ api }: { api: Api }) {
   )
   return (
     <GlassCard className="p-6 flex flex-col gap-4">
-      {line('OpenAI', data.providers.openai, test?.openai)}
       {line(`Claude (${data.providers.claudeModel})`, data.providers.claude, test?.claude)}
-      <div><AB variant="outline" loading={testing} onClick={() => { setTesting(true); void api<NonNullable<typeof test>>('', { body: { op: 'test-providers' } }).then(setTest).catch(() => setTest(null)).finally(() => setTesting(false)) }}>Test connections</AB></div>
-      <p className="text-[14px] leading-5" style={{ color: 'var(--subtle)' }}>The test asks each provider to list its models, which costs no tokens. Keys are never shown here. To change one: Cloudflare, Workers and Pages, moonsafe, Settings, Variables and Secrets (OPENAI_API_KEY, ANTHROPIC_API_KEY), then deploy again.</p>
+      <div><AB variant="outline" loading={testing} onClick={() => { setTesting(true); void api<NonNullable<typeof test>>('', { body: { op: 'test-providers' } }).then(setTest).catch(() => setTest(null)).finally(() => setTesting(false)) }}>Test connection</AB></div>
+      <p className="text-[14px] leading-5" style={{ color: 'var(--subtle)' }}>The test asks Claude to list its models, which costs no tokens. The key is never shown here. To change it: Cloudflare, Workers and Pages, moonsafe, Settings, Variables and Secrets (ANTHROPIC_API_KEY), then deploy again.</p>
     </GlassCard>
   )
 }

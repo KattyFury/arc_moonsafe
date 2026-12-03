@@ -1,9 +1,9 @@
 /**
- * A daily cap on the AI tokens the agent may use, so a busy day (or a bug that loops) cannot burn through the OpenAI
+ * A daily cap on the AI tokens the agent may use, so a busy day (or a bug that loops) cannot burn through the AI
  * credit (real case 2026-10-27: a 10 USD credit went in one day). Counters live in KV (binding USERDATA), one for all
  * users and one per user, per UTC day. Without the binding the cap is off (local runs).
  *
- * Defaults stay under OpenAI's free allowance for the mini models (2.5M tokens a day): override them with the
+ * Defaults date from the former free allowance (2.5M tokens a day): override them with the
  * variables DAILY_TOKEN_BUDGET (everyone) and USER_DAILY_TOKEN_BUDGET (one user).
  */
 

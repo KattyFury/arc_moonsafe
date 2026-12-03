@@ -14,7 +14,7 @@ Read first: [`docs/CORE.md`](docs/CORE.md) (the rules, settled 2026-11-01), then
 |---|---|---|
 | `VITE_PRIVY_APP_ID` | build | Privy app |
 | `VITE_NETWORK`, `VITE_FACTORY_ADDRESS` | build | `mainnet` and the mainnet factory |
-| `OPENAI_API_KEY`, `ANTHROPIC_API_KEY` | Pages secrets | advisor model (OpenAI) and fallback (Claude Haiku) |
+| `ANTHROPIC_API_KEY` | Pages secret | advisor model (Claude Haiku) |
 | `USERDATA`, `DB` | Pages bindings | KV (profile + chat per user) and D1 `moonsafe-ledger` (usage) |
 
 Secrets live in `D:\Files\Claude\.secrets\keys.env` on Hieu's machines, never in the repo.

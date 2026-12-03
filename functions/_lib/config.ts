@@ -18,13 +18,11 @@ export interface AppConfig {
   ownerTurnsPerDay: number | null
   userTokenBudget: number | null
   dailyTokenBudget: number | null
-  primaryProvider: 'openai' | 'claude'
 }
 
 export const DEFAULT_CONFIG: AppConfig = {
   chatEnabled: true, cardsEnabled: true, notice: '',
   freeTurnsPerDay: null, ownerTurnsPerDay: null, userTokenBudget: null, dailyTokenBudget: null,
-  primaryProvider: 'openai',
 }
 
 const KEY = 'config:app'
@@ -47,7 +45,6 @@ export function cleanConfig(raw: unknown): AppConfig {
     ownerTurnsPerDay: posInt(r.ownerTurnsPerDay, 5000),
     userTokenBudget: posInt(r.userTokenBudget, 50_000_000),
     dailyTokenBudget: posInt(r.dailyTokenBudget, 500_000_000),
-    primaryProvider: r.primaryProvider === 'claude' ? 'claude' : 'openai',
   }
 }
 

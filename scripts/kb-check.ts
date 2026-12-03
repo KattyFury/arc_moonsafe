@@ -289,17 +289,14 @@ for (const p of KB.patterns) if (!hit.has(p.id)) fail(`pattern ${p.id} is never 
 }
 
 
-// 10. Model call: OpenAI first, Claude as the standby (fetch is faked, nothing leaves this machine).
+// 10. Model call: Claude only (fetch is faked, nothing leaves this machine).
 {
   const { callModel } = await import('../functions/_lib/llm')
   const realFetch = globalThis.fetch
   const calls: string[] = []
-  let openaiStatus = 401
-  const ok = (text: string) => new Response(JSON.stringify({ choices: [{ message: { role: 'assistant', content: text } }], usage: { prompt_tokens: 10, completion_tokens: 5 } }), { status: 200 })
   globalThis.fetch = (async (url: string, init?: { body?: string }) => {
     const u = String(url)
-    calls.push(u.includes('openai.com') ? 'openai' : u.includes('anthropic.com') ? 'claude' : 'other')
-    if (u.includes('openai.com')) return openaiStatus === 200 ? ok('from openai') : new Response(JSON.stringify({ error: { code: openaiStatus === 429 ? 'insufficient_quota' : 'x' } }), { status: openaiStatus })
+    calls.push(u.includes('anthropic.com') ? 'claude' : 'other')
     const raw = JSON.parse(init?.body ?? '{}') as { model: string; system?: string | Array<{ text: string }>; messages: Array<{ role: string }> }
     // The system prompt goes as blocks (the fixed first block is cached, 2026-11-01); same text joined.
     const sent = { ...raw, system: Array.isArray(raw.system) ? raw.system.map(b => b.text).join('') : raw.system }
@@ -311,24 +308,13 @@ for (const p of KB.patterns) if (!hit.has(p.id)) fail(`pattern ${p.id} is never 
   const body = { model: 'gpt-x', messages: [{ role: 'system', content: 'a' }, { role: 'user', content: 'hi' }, { role: 'system', content: 'late note' }] }
   const text = (r: unknown) => (r as { choices: Array<{ message: { content: string } }> }).choices[0].message.content
   try {
-    let meter: { tokens: number; provider?: 'claude' } = { tokens: 0 }
-    const both = { openai: 'k1', claude: 'k2', claudeModel: 'claude-test' }
-    let r = await callModel(both, body, meter)
-    if (text(r) !== 'from claude' || meter.provider !== 'claude' || meter.tokens !== 15) fail('llm: a 401 from OpenAI must fall back to Claude and count its tokens')
-    if (calls.join() !== 'openai,claude') fail(`llm: expected openai then claude, got ${calls.join()}`)
-    calls.length = 0
-    r = await callModel(both, body, meter)
-    if (calls.join() !== 'claude') fail('llm: once on Claude, the same request stays there')
-    calls.length = 0
-    meter = { tokens: 0 }
-    r = await callModel(both, body, meter)
-    if (calls.join() !== 'claude') fail('llm: after a key problem OpenAI is skipped for a few minutes')
-    if (text(r) !== 'from claude') fail('llm: a late server-owned system note must stay in the system field for Claude (roles alternate, system set)')
-    calls.length = 0
-    const onlyOpenAi = await callModel({ openai: 'k1', claudeModel: 'c' }, body, { tokens: 0 })
-    if (!(onlyOpenAi instanceof Response) || onlyOpenAi.status !== 502) fail('llm: with no standby, an OpenAI failure is an error response')
+    const meter: { tokens: number; provider?: 'claude' } = { tokens: 0 }
+    const r = await callModel({ claude: 'k', claudeModel: 'claude-test' }, body, meter)
+    if (text(r) !== 'from claude') fail('llm: a late server-owned system note must stay in the system field (roles alternate, system set)')
+    if (meter.provider !== 'claude' || meter.tokens !== 15) fail('llm: tokens must be counted')
+    if (calls.join() !== 'claude') fail(`llm: only Claude may be called, got ${calls.join()}`)
     const none = await callModel({ claudeModel: 'c' }, body, { tokens: 0 })
-    if (!(none instanceof Response) || none.status !== 503) fail('llm: with no key at all the answer is 503')
+    if (!(none instanceof Response) || none.status !== 503) fail('llm: with no key the answer is 503')
   } finally { globalThis.fetch = realFetch }
 }
 
