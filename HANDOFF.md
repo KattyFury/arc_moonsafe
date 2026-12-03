@@ -5,6 +5,7 @@ SPEC V2 (S0–S8): [docs/SPEC-V2.md](docs/SPEC-V2.md). Deploy and contracts: `AG
 
 ## 2026-12-03
 
+- **AI decided 2026-12-03: Claude Haiku is the only model (V1 and V2); no OpenAI for app users** (free OpenAI tokens require data sharing). Not applied yet: V1 = Admin page, primary provider 'Claude', then remove its `OPENAI_API_KEY` secret; V2 = add `ANTHROPIC_API_KEY` secret and redeploy. Sonnet rejected on cost (~3-4 cents a message; Haiku ~0.2).
 - **Spec agreed with Claude Chat: [docs/SPEC-2026-12-03.md](docs/SPEC-2026-12-03.md)** (build on V2, only what it says). Not built yet.
 - **Latch (spec section 7): parked, an option to consider later.** It is a proxy (user chat would pass through it); price and data policy unchecked. Alternative: prepaid + hard spend limit at the AI provider.
 - CORE section 11 added (sinking fund, visual cash flow, rebalancing, taught theory).
