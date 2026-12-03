@@ -5,7 +5,7 @@ SPEC V2 (S0–S8): [docs/SPEC-V2.md](docs/SPEC-V2.md). Deploy and contracts: `AG
 
 ## 2026-12-03
 
-- **AI (2026-12-03): Claude Haiku only; OpenAI removed from the code** (its free tokens require data sharing). Takes effect per environment on its next deploy. V2 still needs the `ANTHROPIC_API_KEY` secret; `OPENAI_API_KEY` on `moonsafe` can then be deleted. Old eval scripts may still pass an OpenAI key.
+- **AI (2026-12-03): Claude Haiku only; OpenAI removed. Live on moonsafe.app (deployment d9c7ca39), `OPENAI_API_KEY` secret deleted from `moonsafe`.** Not yet tested with a real chat message. V2 still needs the `ANTHROPIC_API_KEY` secret (Desktop `moonsafe-v2-key.cmd`, run by Hieu; it also redeploys V2). Old eval scripts may still pass an OpenAI key.
 - **Spec agreed with Claude Chat: [docs/SPEC-2026-12-03.md](docs/SPEC-2026-12-03.md)** (build on V2, only what it says). Not built yet.
 - **Latch (spec section 7): parked, an option to consider later.** It is a proxy (user chat would pass through it); price and data policy unchecked. Alternative: prepaid + hard spend limit at the AI provider.
 - CORE section 11 added (sinking fund, visual cash flow, rebalancing, taught theory).
