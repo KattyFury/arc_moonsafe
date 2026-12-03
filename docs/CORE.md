@@ -111,6 +111,36 @@ Bỏ chữ "người giữ quỹ" và "người tư vấn" của V1.
 - Phạm vi đợt đầu: (1) agent giáo dục; (2) Privacy + Terms + bước đồng ý dữ liệu; (3) Vault V2 + Import vault; (4) môi trường V2 riêng.
 - **Thứ tự (Hiếu 2026-11-07: thứ tự nào cũng được):** làm trước: hợp đồng vault + thử passkey. Song song: agent giáo dục, Privacy/Terms/đồng ý, môi trường V2, màn tỷ lệ. Để sau: cách xếp bất động sản / bảo hiểm / cho vay / vốn doanh nghiệp / NFT.
 
+## 11. Bổ sung (Hiếu chốt 2026-12-03)
+
+**Nguyên tắc:** app không chỉ là một cuốn sách. Vừa dạy, vừa tính toán hộ người dùng.
+
+**Tỷ lệ theo tuổi (mục 4): giữ nguyên.** Agent nói thêm: đây chỉ là quy tắc phổ biến để bắt đầu; mục tiêu, thời gian và khả năng chịu lỗ cũng quan trọng.
+
+**Quỹ chi tiêu định trước (sinking fund): mới, chỉ tracking.**
+- Mỗi món: tên, số tiền cần, đã có, tháng đến hạn. Người dùng kể trong chat, xác nhận qua thẻ.
+- Góp mỗi tháng = (cần − đã có) / số tháng còn lại, không âm. Đến hạn thì hiện toàn bộ số còn thiếu.
+- Không tính vào quỹ dự phòng, Safety, Traditional hay Crypto.
+- Được ghi khi quỹ dự phòng chưa đầy; agent nhắc quỹ dự phòng trước.
+
+**Dòng tiền phải trực quan, người mới nhìn là hiểu.**
+- Một tháng: tiền vào, chi tiêu, trả nợ, từng quỹ định trước, còn lại; mỗi dòng một thanh, kèm % của tiền vào.
+- Còn lại = tiền vào − chi tiêu − trả nợ − quỹ định trước. Âm thì dòng đỏ, ghi số thiếu mỗi tháng.
+- Số tháng để đầy quỹ dự phòng = còn thiếu / còn lại (giả định dồn hết vào quỹ). Còn lại ≤ 0 thì không ước tính.
+- Thu nhập không đều: dùng con số thận trọng người dùng đưa.
+- % ở đây là phần của thu nhập tháng, không đổi luật "không %" của 3 thanh ở mục 4.
+
+**Tái cân bằng:** được giải thích khi người dùng hỏi, kể cả việc nó có thể cần bán. Không bao giờ bảo "bán" hay "mua"; màn tỷ lệ giữ nguyên.
+
+**Kiến thức agent dạy** (chỉ lấy lý thuyết, app không có bài học hay bài thi):
+- Dòng tiền, lập ngân sách theo con số thận trọng khi thu nhập không đều.
+- Quỹ dự phòng khác quỹ định trước.
+- Trả nợ: avalanche và snowball, xem cả phí và điều khoản.
+- Phân bổ: đa dạng hoá, thanh khoản, thời gian, rủi ro.
+- Rủi ro USDC: mất neo, tỷ giá, lưu ký, smart contract, đổi ra tiền.
+
+**Không đổi:** công thức quỹ dự phòng, vault, phí, ngưỡng nợ 10%, chưa đầy quỹ thì không bàn đầu tư (giải thích khái niệm khi được hỏi thì được, không khuyên mua gì).
+
 ## Chưa chốt
 
 - Cách xếp bất động sản cho thuê, bảo hiểm tích luỹ, tiền cho vay, vốn doanh nghiệp, NFT (để sau).
