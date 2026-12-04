@@ -5,7 +5,11 @@ Latest spec: [docs/SPEC-2026-12-03.md](docs/SPEC-2026-12-03.md). Vault V2 spec: 
 
 ## Next
 
-1. Hieu tests V2 logged in (never done yet) and sends screenshots of what is wrong. New screens were not looked at by eye either.
+1. **Next session: Claude tests all of V2 itself** in Hieu's Chrome (Claude in Chrome) on test.moonsafe.app (Hieu, 2026-12-04). Never done logged in yet.
+   - Hieu logs in and signs every transaction; Claude never signs. Real USDC: keep any amount tiny.
+   - Declare tiny test numbers only, e.g. income $0.20, expenses $0.10.
+   - Cover every screen and flow of spec 2026-12-03; check by eye, 393 and 1440 wide. Report what is wrong with screenshots, and what was not tested.
+   - Chat has a 20 messages/day quota.
 2. Hieu reviews copy written by Claude: knowledge page `src/kb/guide.ts`, lessons `src/lib/lessons.ts`, and the onboarding lines in `src/components/screens/ChatScreen.tsx` ("Here is your emergency fund target...", "Thanks, that is all I need...").
 3. Hieu sends one chat message on moonsafe.app to confirm Claude answers (only unauthenticated 401 was checked).
 
