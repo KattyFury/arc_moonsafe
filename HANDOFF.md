@@ -16,7 +16,6 @@ Latest spec: [docs/SPEC-2026-12-03.md](docs/SPEC-2026-12-03.md). Vault V2 spec: 
 | moonsafe.app + www | `moonsafe` | V1, real users | `bun run cf:deploy` with `VITE_NETWORK=mainnet VITE_FACTORY_ADDRESS=0xA9A5447a1Dd9874c25238d69E285249Fa1c9E10A`. Ask Hieu first. |
 | test.moonsafe.app + v2.moonsafe.app | `moonsafe-v2` | V2, Hieu's testing only | `node scripts/deploy-v2.mjs` |
 
-- **Stale:** CLAUDE.md "Deploy" and AGENTS.md still call test.moonsafe.app the V1 test site on project `moonsafe`. Following them deploys to real users. Fix pending Hieu's OK.
 - `CF_API_TOKEN` in keys.env is empty (was invalid). Deploys used the wrangler login with `0xhieu/creator/hub`'s wrangler; both deploy scripts need that substitution until a new token exists.
 - Both sites use the **V1 factory on Arc mainnet: real USDC**.
 - AI: **Claude Haiku only** (V1 and V2); OpenAI removed from code, its secret deleted from `moonsafe`. Reason: free OpenAI tokens require data sharing. Old eval scripts may still pass an OpenAI key.
