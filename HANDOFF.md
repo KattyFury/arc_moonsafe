@@ -15,11 +15,11 @@ Previous state (V1/V2, Vault V2, Privy): [docs/archive/handoff-through-2026-12-0
 - **Onboarding:** agent asks a few things at a time in chat; never a dry table/form.
 - **Money:** emergency fund and bank cash are **self-declared, trusted**. No vault, no bank verification (Primus, zkPDF, Reclaim all dropped).
 - **Wallet:** Circle User-Controlled Wallets, **PIN only** (3 wrong = 30 min lock; recover with 2 security questions; lose both = wallet lost). Circle OTP/SSO accounts cannot have a PIN.
-- **Login:** own email 6-digit OTP, copy ezwallet (`/api/auth`, `/api/session`, see `arc_ezwallet/SECURITY.md`). Privy removed.
+- **Login:** own email 6-digit OTP, copy ezwallet (`/api/auth`, `/api/session`, see `arc-ezwallet/SECURITY.md`). Privy removed.
 - **Data:** stored on Cloudflare, gated/encrypted by a Circle PIN signature (ezwallet `/api/sync` pattern). Open: ezwallet only gates access; real encryption needs a deterministic signature, unverified. Chat content still goes to Claude in plain text.
 - **Invest:** buy/sell in-app, **Arc only** (coins like cirBTC now; leave room for tokenized stocks later).
 - **Agent security:** **Rialo Latch** in front of the Claude API (key held in Latch, `lat_` token, daily spend ceiling, endpoint allowlist). Latch tx signing uses Privy server wallets, not Circle, Arc not mentioned: use Latch for Claude calls only. Docs: https://onlatch.com/docs. Private beta, invite only; no pricing or retention policy published.
-- **Build:** Arc Studio scaffolds, overwrite `arc_moonsafe` (old code stays in git). Hieu wants Arc Studio for tech questions. CLI 1.2.2 installed, `arc-studio whoami` OK; `skills install` failed (no Claude Code CLI on this PC).
+- **Build:** Arc Studio scaffolds, overwrite `arc-moonsafe` (old code stays in git). Hieu wants Arc Studio for tech questions. CLI 1.2.2 installed, `arc-studio whoami` OK; `skills install` failed (no Claude Code CLI on this PC).
 - **Host:** Cloudflare Pages. New app replaces moonsafe.app directly.
 - **V1 users:** factory `0xA9A5…E10A` on Arc mainnet created **1 vault** (2026-10-29, owner `0xEb2D…52F6` = Hieu), balance 0. No real vault users, so no withdraw page or notice needed.
 - No deadline.
